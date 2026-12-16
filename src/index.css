@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { height: 100%; }
+body { margin: 0; background: #E9EEF7; color: #0E1F4A; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+* { -webkit-tap-highlight-color: transparent; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+input, textarea, select { font-family: inherit; }
+@layer components {
+  .field { @apply w-full rounded-xl border border-navy-100 bg-white px-3.5 py-2.5 text-sm text-navy-700 placeholder:text-navy-300 outline-none transition focus:border-turq-400 focus:ring-2 focus:ring-turq-100; }
+  .label { @apply mb-1.5 block text-xs font-semibold text-navy-500; }
+}
