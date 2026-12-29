@@ -1,68 +1,48 @@
-# BŞEÜ Kampüs+ — Akıllı Kampüs Mobil Uygulama Prototipi
+# BŞEÜ Kampüs+ — Akıllı Kampüs Uygulaması
 
 > **Üniversitede hiçbir fırsatı kaçırma!**
-> Bilecik Şeyh Edebali Üniversitesi öğrencileri için etkinlik, kulüp, ajanda, ödül ve Çözüm Merkezi'ni tek yerde toplayan, tamamen etkileşimli bir prototip.
-
-⚠️ **Bu bir prototiptir.** Tüm kullanıcı, etkinlik, kulüp, OBS ve kampanya verileri demo amaçlıdır; gerçek BŞEÜ kayıtları değildir. Backend yoktur; veriler tarayıcıda (`localStorage`) tutulur.
-
-## Projenin amacı
-Öğrenciler etkinlikleri, kulüpleri, eğitimleri ve duyuruları farklı platformlardan takip etmek zorunda kalıyor. Kampüs+ bunları tek uygulamada birleştirir ve katılımı puan/ödül sistemiyle teşvik eder.
+> Bilecik Şeyh Edebali Üniversitesi öğrencileri, kulüp yöneticileri, danışman öğretim üyeleri, üniversite yöneticileri ve yetkili personel için etkinlik, kulüp, ajanda, ödül ve Çözüm Merkezi modüllerini birleştiren tam yığın (full-stack) web uygulaması.
 
 ## Teknolojiler
-React 18 · TypeScript · Tailwind CSS 3 · Vite · React Router (HashRouter) · Lucide Icons · qrcode.react · localStorage
+- **Frontend:** React 18 · TypeScript · Tailwind CSS 3 · Vite · React Router (`HashRouter`) · Lucide Icons · `qrcode.react`
+- **Backend & Veritabanı:** Node.js (`node:http`, `node:crypto` `scrypt` parola hash & oturum yönetimi) · SQLite (`node:sqlite`, `data/kampusplus.sqlite`)
 
-## Kurulum ve çalıştırma
+## Kurulum ve Çalıştırma
 ```bash
 npm install
-npm run dev        # geliştirme sunucusu
-npm run build      # tip kontrolü + üretim derlemesi
-npm run preview    # derlenmiş sürümü önizle
+npm run dev        # Backend API (:3001) + Vite arayüz (:5173) birlikte başlatır
 ```
-Mobil görünüm için tarayıcıda dar ekran / cihaz modunu kullanın (masaüstünde telefon çerçevesi görünür). Yönetim paneli: `#/yonetim` veya Profil → "Yönetim paneline geç". Veriyi sıfırlamak için Profil → "Demoyu sıfırla".
-
-## Modüller
-| Modül | İçerik |
-|---|---|
-| Ana Sayfa | Karşılama, puan, yaklaşan/önerilen etkinlikler, öne çıkan kulüpler, haftanın etkinlikleri, duyurular, Asistan ve Çözüm Merkezi kısayolları |
-| İlk giriş | İlgi alanı seçimi (profilden değiştirilebilir); öneriler ilgi alanına göre sıralanır |
-| Keşfet | Instagram benzeri akış, kategori filtresi, arama, paylaşım oluşturma (onay akışı), beğeni/yorum/paylaş/şikâyet, sponsorlu içerik etiketi |
-| Etkinlikler | Arama, filtreler (sertifikalı, ücretsiz, online, bugün/hafta/ay, tür), detay, kayıt / iptal, Ajandam'a otomatik ekleme |
-| Kulüpler | Arama, filtre, detay (hakkında, etkinlikler, duyurular, iletişim), üyelik başvurusu ve durum takibi |
-| Ajandam | Aylık/haftalık takvim, kayıtlı etkinlikler, demo OBS (ders, sınav, ödev, akademik takvim, notlar), kişisel hatırlatma ekle/sil, Google/Apple takvim demo arayüzü |
-| Ödüller | Puan, puan geçmişi, ödül seçimi, tek kullanımlık QR kupon, kullanım simülasyonu, etkinlik katılım QR simülasyonu |
-| Bildirimler | Liste, okundu işaretleme, okunmamış sayacı, tercihler |
-| Kampüs Asistanı | Sohbet ekranı, hızlı sorular, demo (kural tabanlı) yanıtlar |
-| Çözüm Merkezi | Şikâyet/öneri/talep/teşekkür formu, başvuru numarası (KMP-YYYY-NNNNN), takip listesi, detay, durum geçmişi, ek açıklama, yetkili cevabı |
-| Profil | Bilgiler, ilgi alanları, kulüpler, katılımlar, bildirim/takvim/gizlilik/hesap ayarları |
-| Yönetim paneli | Kulüp yöneticisi, Üniversite yöneticisi, Yetkili personel (demo rol seçimi; öğrenci arayüzünden görsel olarak ayrı) |
-
-## Demo özellikleri (gerçek entegrasyon YOK)
-- Örnek kullanıcı: Yağmur Pehlivan (BŞEÜ, YBS, 4. sınıf), 120 puan.
-- OBS verileri, ders/sınav programı, Google/Apple Calendar eşleştirmesi demo'dur.
-- Yapay zekâ asistanı hazır kurallarla yanıt verir; gerçek bir yapay zekâ API'sine bağlı değildir.
-- QR kodlar (katılım ve ödül) gerçekten üretilir, **okutma işlemi butonla simüle edilir**.
-- Sponsorlu reklam sistemi simüledir; içerikler açıkça "SPONSORLU · TANITIM" etiketlidir.
-- Yönetici onayı, kulüp doğrulama ve birim yönlendirmesi aynı tarayıcıdaki demo durumunu değiştirir.
-
-## Gerçek entegrasyon / backend gerektiren özellikler
-- **Kimlik doğrulama ve roller:** Üniversite SSO'su ile; roller sunucuda yetkilendirilmeli.
-- **OBS:** Yalnızca üniversitenin onaylı API ve kimlik doğrulamasıyla (OBS şifresi hiçbir zaman istenmez/saklanmaz).
-- **QR ve puan işlemleri:** Tek kullanımlılık, tekrar puan engeli ve puan düşümü sunucu tarafında doğrulanmalı; istemci tarafı güvenli kabul edilmemeli.
-- **Çözüm Merkezi:** Gerçek birimlere yönlendirme ve gizlilik için yetkili entegrasyon gerekir. "Gizli başvuru" bu prototipte gerçek anonimlik garantisi vermez.
-- **Kulüp ve etkinlik verileri:** Üniversitenin yetkili kayıtlarından alınmalı; kulüp hesapları üniversite sistemiyle doğrulanmalı.
-- **Bildirimler:** Push servisi ve zamanlayıcı (1 gün / 1 saat önce) sunucuda çalışmalı.
-- **Kafeterya kampanyaları:** Kafeteryalarla yapılacak anlaşmalara bağlıdır; doğrulama terminali/uygulaması gerekir.
-- **Yapay zekâ asistanı:** Gerçek bir model API'si ve kampüs verisi erişimi.
-- **Dosya yükleme (afiş, belge):** Prototipte yalnızca dosya adı saklanır.
-
-## Yapı
+Üretim derlemesi ile tek sunucuda çalıştırmak için:
+```bash
+npm run build      # TypeScript kontrolü + Vite üretimi (dist/)
+npm start          # http://localhost:3001 üzerinden hem API hem arayüzü sunar
 ```
+
+## Rol Tabanlı Hesaplar ve Giriş Bilgileri
+Giriş ekranından e-posta ve şifre ile giriş yapılabilir veya yeni öğrenci hesabı oluşturulabilir (**Öğrenci Kaydı** sekmesi). Tüm hazır hesaplar için şifre: **`Kampus2026!`**
+
+| Rol | Kullanıcı | E-posta | Yetkiler |
+|---|---|---|---|
+| **Öğrenci** | Yağmur Pehlivan | `yagmur.pehlivan@bseu.edu.tr` | Etkinlik kayıt/QR katılım, kulüp başvurusu & kulüp sohbeti, ödül kuponları, Ajandam, Çözüm Merkezi |
+| **Kulüp Yöneticisi** | Burak Demir | `kulup.yonetici@bseu.edu.tr` | Kulüp üyelik/etkinlik/sohbet yönetimi + **Danışman Hoca onaylı Yeni Kulüp Açma Talebi** |
+| **Danışman Kulüp Hocası** | Dr. Öğr. Üyesi Ahmet Yılmaz | `danisman.hoca@bseu.edu.tr` | Kendisine atanan yeni kulüp açma taleplerini inceleme, **Onayla ve Kulübü Aç** / **Reddet** |
+| **Üniversite Yöneticisi** | Prof. Dr. Mehmet Kaya | `universite.yonetici@bseu.edu.tr` | İçerik/sponsor onayları, kulüp doğrulama, tüm kulüp talepleri ve Çözüm Merkezi yönlendirme |
+| **Yetkili Personel** | Selin Aydın | `personel@bseu.edu.tr` | İlgili birime yönlendirilen Çözüm Merkezi başvurularını yanıtlama ve durum güncelleme |
+
+## Danışman Onaylı Kulüp Açma Akışı
+1. **Kulüp Yöneticisi** (`kulup.yonetici@bseu.edu.tr`) Yönetim Paneli → **Yeni Kulüp Aç** sekmesinden kulüp bilgilerini girer ve listeden **Danışman Kulüp Hocası** seçerek talebi gönderir (`pending_advisor`).
+2. **Danışman Kulüp Hocası** (`danisman.hoca@bseu.edu.tr`) kendi hesabıyla giriş yaptığında onay bekleyen talebi görür ve **Onayla ve Kulübü Aç** butonuna tıklar.
+3. Onay verildiğinde yeni kulüp SQLite veritabanında otomatik oluşturulur, varsayılan sohbet kanalları (`#genel`, `#duyurular`, `#etkinlik-organizasyon`, `#proje-ve-calismalar`) açılır ve talebi gönderen kulüp yöneticisine yönetim yetkisi (`baskan`) atanır.
+
+## Proje Yapısı
+```text
+server/
+  db.mjs             SQLite şeması, scrypt parola hash ve başlangıç verileri
+  server.mjs         REST API, oturum doğrulama, rol yetki kontrolleri ve statik sunum
 src/
-  App.tsx, main.tsx      yönlendirme, telefon çerçevesi
-  store.tsx              tüm durum + eylemler + localStorage kalıcılığı
-  data.ts, types.ts      demo veriler ve tipler
-  ui.tsx                 tasarım sistemi (kart, rozet, sheet, alt gezinme…)
-  screens/               Home, Discover, Clubs, Agenda, Rewards, More (bildirim, asistan, çözüm merkezi, profil)
-  admin/Admin.tsx        yönetim paneli (kulüp / üniversite / personel)
+  screens/Login.tsx  5 rol için giriş + yeni öğrenci kayıt ekranı
+  admin/Admin.tsx    Kulüp, Danışman Hoca, Üniversite ve Personel panelleri
+  store.tsx          API destekli durum yönetimi ve kimlik doğrulama
+  data.ts, types.ts  Paylaşılan veri modelleri ve tipler
+dev.mjs              Backend + Vite eşzamanlı geliştirme başlatıcısı
 ```
-Tarihler çalışma anına göre göreli üretilir; böylece demo etkinlikler her zaman "yaklaşan" görünür.

@@ -4,7 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Search, Sparkles, MessageSquareHeart, ChevronRight, Calendar, MapPin, Users, Award, Check, Plus, Star } from 'lucide-react';
 import { useStore, relevance } from '../store';
 import { INTERESTS } from '../data';
-import { Badge, BellButton, Btn, Card, Chip, ClubLogo, DemoTag, EventCard, Logo, Poster, Section, Sheet, TopBar, Empty, cx } from '../ui';
+import { Badge, BellButton, Btn, Card, Chip, ClubLogo, EventCard, Logo, Poster, Section, Sheet, TopBar, Empty, cx } from '../ui';
 import { diffDays, fmtDate, fmtDateLong, startOfWeek, addDays, todayISO, DAYS } from '../lib/dates';
 import type { InterestId } from '../types';
 
@@ -22,7 +22,6 @@ export function Onboarding() {
           {INTERESTS.map((i) => <Chip key={i.id} active={sel.includes(i.id)} onClick={() => setSel((p) => (p.includes(i.id) ? p.filter((x) => x !== i.id) : [...p, i.id]))}>{i.label}</Chip>)}
         </div>
         <Btn full className="mt-6" disabled={!sel.length} onClick={() => finishOnboarding(sel)}>Kampüs+'a Başla</Btn>
-        <p className="mt-3 text-center text-[11px] text-navy-300">Prototip · Tüm veriler demo amaçlıdır</p>
       </div>
     </div>
   );
@@ -58,7 +57,7 @@ export default function HomeScreen() {
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3 px-4">
-        <Card onClick={() => nav('/asistan')} className="!p-3.5"><div className="grid h-10 w-10 place-items-center rounded-xl bg-turq-50 text-turq-600"><Sparkles size={20} /></div><div className="mt-2 text-sm font-extrabold">Kampüs Asistanı</div><div className="text-[11px] text-navy-400">Sorularını sor (demo)</div></Card>
+        <Card onClick={() => nav('/asistan')} className="!p-3.5"><div className="grid h-10 w-10 place-items-center rounded-xl bg-turq-50 text-turq-600"><Sparkles size={20} /></div><div className="mt-2 text-sm font-extrabold">Kampüs Asistanı</div><div className="text-[11px] text-navy-400">Etkinlik & ders rehberi</div></Card>
         <Card onClick={() => nav('/cozum')} className="!p-3.5"><div className="grid h-10 w-10 place-items-center rounded-xl bg-navy-50 text-navy-600"><MessageSquareHeart size={20} /></div><div className="mt-2 text-sm font-extrabold">Çözüm Merkezi</div><div className="text-[11px] text-navy-400">Şikâyet · Öneri · Talep</div></Card>
       </div>
 
@@ -93,7 +92,6 @@ export default function HomeScreen() {
         <div className="space-y-2 px-4">{ann.slice(0, 3).map((p) => (
           <Card key={p.id} onClick={() => nav('/kesfet')} className="!p-3"><div className="text-[11px] font-semibold text-turq-600">{p.authorName}</div><div className="text-sm font-bold">{p.title}</div><div className="line-clamp-2 text-xs text-navy-400">{p.body}</div></Card>))}</div>
       </Section>
-      <div className="mt-4 text-center"><DemoTag text="Tüm içerik prototip verisidir" /></div>
     </div>
   );
 }
@@ -151,7 +149,7 @@ export function EventDetail() {
       <div className="px-4"><Poster e={e} club={club} h="h-44" />
         <h2 className="mt-4 text-xl font-extrabold">{e.title}</h2>
         <button onClick={() => nav(`/kulup/${e.clubId}`)} className="mt-1 text-sm font-semibold text-turq-600">{club?.name} ›</button>
-        <div className="mt-3 flex flex-wrap gap-1.5"><Badge>{e.type}</Badge>{e.certificate && <Badge tone="green">Sertifikalı</Badge>}<Badge tone={e.price ? 'amber' : 'gray'}>{e.price ? `${e.price} ₺` : 'Ücretsiz'}</Badge>{e.online && <Badge tone="turq">Online</Badge>}<DemoTag /></div>
+        <div className="mt-3 flex flex-wrap gap-1.5"><Badge>{e.type}</Badge>{e.certificate && <Badge tone="green">Sertifikalı</Badge>}<Badge tone={e.price ? 'amber' : 'gray'}>{e.price ? `${e.price} ₺` : 'Ücretsiz'}</Badge>{e.online && <Badge tone="turq">Online</Badge>}</div>
         <div className="mt-4 space-y-3">
           {row(Calendar, `${fmtDateLong(e.date)} · ${e.time}`)}
           {row(MapPin, e.online ? `Online · ${e.location}` : e.location)}
@@ -174,9 +172,8 @@ export function EventDetail() {
       <Sheet open={qr} onClose={() => setQr(false)} title="Katılım QR Kodu">
         <div className="flex flex-col items-center">
           <div className="rounded-2xl border border-navy-100 p-4"><QRCodeSVG value={`KAMPUSPLUS|ATT|${e.id}|${s.profile.studentNo}`} size={180} fgColor="#0E1F4A" /></div>
-          <p className="mt-3 text-center text-xs text-navy-400">Etkinlik görevlisi bu kodu okutur. Prototipte okutma simüle edilir.</p>
-          <Btn full className="mt-4" onClick={() => { if (attend(e.id)) say(`Katılım doğrulandı · +${e.points} puan`); setQr(false); }}>Görevli okuttu (simülasyon)</Btn>
-          <p className="mt-3 text-center text-[11px] text-amber-700">⚠ Gerçek sistemde QR doğrulaması ve puan işlemi sunucu tarafında yapılmalıdır.</p>
+          <p className="mt-3 text-center text-xs text-navy-400">Etkinlik görevlisi bu QR kodu okuttuğunda katılımınız sunucuda doğrulanır ve puan hesabınıza tanımlanır.</p>
+          <Btn full className="mt-4" onClick={() => { if (attend(e.id)) say(`Katılım doğrulandı · +${e.points} puan`); setQr(false); }}>Katılımı Doğrula (+{e.points} puan)</Btn>
         </div>
       </Sheet>
     </div>

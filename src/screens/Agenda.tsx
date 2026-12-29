@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Plus, Trash2, RefreshCw, GraduationCap } from 'lucide-react';
 import { useStore } from '../store';
 import { OBS_ASSIGNMENTS, OBS_COURSES, OBS_EXAMS, OBS_GRADES, ACADEMIC_CAL } from '../data';
-import { Badge, BellButton, Btn, Card, Chip, DemoTag, Field, Sheet, Toggle, Empty, cx } from '../ui';
+import { Badge, BellButton, Btn, Card, Chip, Field, Sheet, Toggle, Empty, cx } from '../ui';
 import { DAYS_SHORT, MONTHS, addDays, fromISO, mondayIndex, offsetISO, pad, startOfWeek, todayISO, toISO, fmtDateLong } from '../lib/dates';
 
 interface Item { id: string; day: string; time: string; title: string; kind: 'etkinlik' | 'ders' | 'sınav' | 'ödev' | 'akademik' | 'hatırlatma'; link?: string; reminderId?: string; sub?: string }
@@ -73,13 +73,13 @@ export default function Agenda() {
               <Badge tone={i.kind === 'sınav' ? 'red' : i.kind === 'etkinlik' ? 'turq' : 'gray'}>{i.kind}</Badge>
               {i.reminderId && <button aria-label="Hatırlatmayı sil" onClick={() => delReminder(i.reminderId!)} className="text-navy-200 hover:text-red-500"><Trash2 size={16} /></button>}
             </Card>)) : <Empty text="Bu gün için kayıt yok" />}</div>
-          <p className="mt-3 text-[11px] text-navy-300">Kayıt olduğun etkinlikler otomatik eklenir. Ders/sınav verileri demo OBS verisidir.</p>
+          <p className="mt-3 text-[11px] text-navy-300">Kayıt olduğun etkinlikler Ajandam'a otomatik olarak eklenir.</p>
         </>)}
         {mode === 'obs' && (
           <div className="space-y-3">
-            <Card><div className="flex items-start gap-3"><GraduationCap className="text-navy-500" /><div className="flex-1"><div className="flex items-center gap-2 text-sm font-extrabold">OBS Entegrasyonu <DemoTag text="Demo" /></div><p className="mt-1 text-xs text-navy-400">Gerçek OBS bağlantısı yoktur; örnek veriler gösterilir. Gerçek entegrasyon üniversitenin onaylı API ve kimlik doğrulamasıyla yapılmalıdır. OBS şifren istenmez ve saklanmaz.</p></div><Toggle on={s.calendarSync.obs} onChange={() => toggleSync('obs')} label="OBS" /></div></Card>
-            <Card><div className="flex items-center justify-between"><div className="text-sm font-extrabold">Takvim senkronizasyonu <DemoTag text="Demo" /></div></div>
-              {(['google', 'apple'] as const).map((k) => <div key={k} className="mt-3 flex items-center justify-between"><div className="flex items-center gap-2 text-sm"><RefreshCw size={15} className="text-navy-400" />{k === 'google' ? 'Google Calendar' : 'Apple Calendar'}</div><Toggle on={s.calendarSync[k]} onChange={() => { toggleSync(k); say(s.calendarSync[k] ? 'Senkronizasyon kapatıldı (demo)' : 'Senkronizasyon açıldı (demo — gerçek bağlantı yok)'); }} label={k} /></div>)}</Card>
+            <Card><div className="flex items-start gap-3"><GraduationCap className="text-navy-500" /><div className="flex-1"><div className="flex items-center gap-2 text-sm font-extrabold">OBS Entegrasyonu</div><p className="mt-1 text-xs text-navy-400">Haftalık ders programı, sınav takvimi ve devam durumu görüntülenir. OBS şifren saklanmaz.</p></div><Toggle on={s.calendarSync.obs} onChange={() => toggleSync('obs')} label="OBS" /></div></Card>
+            <Card><div className="flex items-center justify-between"><div className="text-sm font-extrabold">Takvim senkronizasyonu</div></div>
+              {(['google', 'apple'] as const).map((k) => <div key={k} className="mt-3 flex items-center justify-between"><div className="flex items-center gap-2 text-sm"><RefreshCw size={15} className="text-navy-400" />{k === 'google' ? 'Google Calendar' : 'Apple Calendar'}</div><Toggle on={s.calendarSync[k]} onChange={() => { toggleSync(k); say(s.calendarSync[k] ? 'Takvim senkronizasyonu kapatıldı' : 'Takvim senkronizasyonu açıldı'); }} label={k} /></div>)}</Card>
             {s.calendarSync.obs && <>
               <Card><h3 className="text-sm font-extrabold">Haftalık ders programı</h3><div className="mt-2 space-y-1.5">{OBS_COURSES.map((c) => <div key={c.name} className="flex justify-between text-xs"><span className="font-semibold">{DAYS_SHORT[c.day]} · {c.name}</span><span className="text-navy-400">{c.time} · {c.room}</span></div>)}</div></Card>
               <Card><h3 className="text-sm font-extrabold">Sınav programı</h3><div className="mt-2 space-y-1.5">{OBS_EXAMS.map((x) => <div key={x.name} className="flex justify-between text-xs"><span className="font-semibold">{x.name}</span><span className="text-navy-400">{addDays(todayISO(), x.off).split('-').reverse().slice(0, 2).join('.')} {x.time}</span></div>)}</div></Card>

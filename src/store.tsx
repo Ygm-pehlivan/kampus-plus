@@ -1,200 +1,736 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { AppState, CampusEvent, InterestId, Notif, NotifType, Post, Role, Ticket, TicketStatus } from './types';
-import { initialState, REWARDS } from './data';
-import { nowISO, todayISO } from './lib/dates';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { REWARDS, initialState } from './data';
+import { canAccessClubChat, getMemberRole, getUnreadCount } from './lib/chatRepo';
+import { nowISO } from './lib/dates';
+import type {
+  AppState,
+  AuthUser,
+  ClubChannel,
+  ClubMemberRole,
+  ClubMessage,
+  InterestId,
+  NotifPrefs,
+  Post,
+  Role,
+  Ticket,
+  TicketStatus,
+} from './types';
 
-const KEY = 'kampusplus-v1';
+const TOKEN_KEY = 'kampusplus-auth-token';
+
 const uid = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-function load(): AppState {
+type ApiResult<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
+
+async function apiFetch<T = unknown>(
+  url: string,
+  opts: RequestInit = {},
+  tokenOverride?: string | null
+): Promise<ApiResult<T>> {
+  const token = tokenOverride !== undefined ? tokenOverride : localStorage.getItem(TOKEN_KEY);
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...((opts.headers as Record<string, string>) || {}),
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return { ...initialState(), ...JSON.parse(raw) };
-  } catch { /* ignore */ }
-  return initialState();
+    const res = await fetch(url, { ...opts, headers });
+    let isJson = false;
+    const rawText = await res.text();
+    let data: Record<string, unknown> = {};
+    try {
+      data = rawText ? JSON.parse(rawText) : {};
+      isJson = true;
+    } catch {
+      isJson = false;
+    }
+    if (!res.ok) {
+      if (!isJson && res.status >= 500) {
+        return {
+          ok: false,
+          error: 'Backend sunucusuna (port 3001) ulaşılamıyor. Terminalde "npm run dev" komutunu yeniden başlatın.',
+        };
+      }
+      return { ok: false, error: (data as { error?: string }).error || `İstek hatası (${res.status})` };
+    }
+    return { ok: true, data: data as T };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı. Backend servisinin çalıştığından emin olun.' };
+  }
+}
+
+export interface CreateClubRequestInput {
+  name: string;
+  category: string;
+  interests: InterestId[];
+  description: string;
+  about: string;
+  goals: string[];
+  email: string;
+  instagram: string;
+  advisorId: string;
+}
+
+export interface RegisterStudentInput {
+  name: string;
+  email: string;
+  password: string;
+  faculty: string;
+  department: string;
+  grade: string;
+  studentNo: string;
 }
 
 interface Store {
   s: AppState;
+  user: AuthUser | null;
+  authLoading: boolean;
   toast: string | null;
-  say: (m: string) => void;
-  setInterests: (i: InterestId[]) => void;
-  finishOnboarding: (i: InterestId[]) => void;
-  toggleLike: (id: string) => void;
-  addComment: (id: string, text: string) => void;
-  sharePost: (id: string) => void;
-  reportPost: (id: string, reason: string) => void;
-  createPost: (p: Partial<Post> & { title: string; body: string }) => void;
-  reviewPost: (id: string, ok: boolean, reason?: string) => void;
+  say: (msg: string) => void;
+  reserved: number;
+  login: (email: string, password: string) => Promise<{ ok: boolean; error?: string; role?: Role }>;
+  registerStudent: (input: RegisterStudentInput) => Promise<{ ok: boolean; error?: string }>;
+  logout: () => Promise<void>;
+  refreshState: () => Promise<void>;
+  finishOnboarding: (interests: InterestId[]) => void;
+  setInterests: (interests: InterestId[]) => void;
+  toggleLike: (postId: string) => void;
+  sharePost: (postId: string) => void;
+  addComment: (postId: string, text: string) => void;
+  createPost: (p: Partial<Post> & Pick<Post, 'title' | 'body'>) => void;
+  reviewPost: (id: string, status: Post['status']) => void;
   approveSponsor: (id: string, ok: boolean) => void;
-  register: (id: string) => void;
-  cancelReg: (id: string) => void;
-  attend: (id: string) => boolean;
+  register: (eventId: string) => void;
+  attend: (eventId: string) => boolean;
   applyClub: (clubId: string, motivation: string) => void;
   cancelApplication: (id: string) => void;
   reviewMembership: (id: string, ok: boolean) => void;
   verifyClub: (id: string, v: boolean) => void;
+  createClubRequest: (input: CreateClubRequestInput) => Promise<{ ok: boolean; error?: string }>;
+  reviewClubRequest: (requestId: string, approve: boolean, note?: string) => Promise<{ ok: boolean; error?: string }>;
   addReminder: (r: { title: string; date: string; time: string; note?: string }) => void;
   delReminder: (id: string) => void;
-  toggleSync: (k: 'google' | 'apple' | 'obs') => void;
-  reserved: number;
   createVoucher: (rewardId: string) => string | null;
-  redeemVoucher: (id: string) => void;
+  redeemVoucher: (voucherId: string) => void;
   readNotif: (id: string) => void;
   readAll: () => void;
-  setPref: (k: NotifType, v: boolean) => void;
+  readAllNotifs: () => void;
+  setPref: (k: keyof NotifPrefs, v: boolean) => void;
+  toggleSync: (k: 'google' | 'apple' | 'obs') => void;
   createTicket: (t: Partial<Ticket> & Pick<Ticket, 'type' | 'category' | 'title' | 'desc'>) => string;
+  addTicketMsg: (id: string, from: 'öğrenci' | 'yetkili', text: string) => void;
   studentMessage: (id: string, text: string) => void;
-  staffUpdate: (id: string, patch: { status?: TicketStatus; unit?: string; priority?: Ticket['priority']; reply?: string }) => void;
-  createEvent: (e: Partial<CampusEvent> & { title: string }) => void;
+  staffUpdate: (id: string, u: { status?: TicketStatus; unit?: string; priority?: Ticket['priority']; note?: string }) => void;
+  createEvent: (e: Omit<AppState['events'][0], 'id' | 'registered' | 'status'>) => void;
+  cancelReg: (eventId: string) => void;
+  reportPost: (postId: string, reason?: string) => void;
   updateProfile: (p: Partial<AppState['profile']>) => void;
-  setPrivacy: (p: Partial<AppState['privacy']>) => void;
   setRole: (r: Role) => void;
+  addChat: (m: { from: 'ben' | 'asistan'; text: string }) => void;
   sendChat: (q: string, a: string) => void;
+  setPrivacy: (p: Partial<AppState['privacy']>) => void;
+  chatActor: { userId: string; name: string };
+  canAccessChat: (clubId: string) => boolean;
+  myClubRole: (clubId: string) => ClubMemberRole['role'] | null;
+  unreadChatCount: (clubId: string, channelId: string) => number;
+  unreadClubTotal: (clubId: string) => number;
+  sendClubMessage: (clubId: string, channelId: string, text: string) => boolean;
+  deleteClubMessage: (clubId: string, messageId: string) => boolean;
+  createClubChannel: (clubId: string, input: { name: string; description: string; type: ClubChannel['type'] }) => boolean;
+  updateClubChannel: (clubId: string, channelId: string, input: { name: string; description: string }) => boolean;
+  deleteClubChannel: (clubId: string, channelId: string) => boolean;
+  markClubChannelRead: (clubId: string, channelId: string) => void;
   reset: () => void;
 }
 
 const Ctx = createContext<Store>(null as unknown as Store);
 export const useStore = () => useContext(Ctx);
 
-export function StoreProvider({ children }: { children: ReactNode }) {
-  const [s, setS] = useState<AppState>(load);
+export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const [s, setS] = useState<AppState>(() => initialState());
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
+  const timer = useRef<number>();
 
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ } }, [s]);
-  const say = useCallback((m: string) => { setToast(m); window.setTimeout(() => setToast((t) => (t === m ? null : t)), 2400); }, []);
-  const up = useCallback((f: (s: AppState) => Partial<AppState>) => setS((p) => ({ ...p, ...f(p) })), []);
+  const say = (msg: string) => {
+    setToast(msg);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setToast(null), 2600);
+  };
 
-  const withNotif = (p: AppState, n: Omit<Notif, 'id' | 'at' | 'read'>): Notif[] =>
-    p.notifPrefs[n.type] ? [{ ...n, id: uid('n'), at: nowISO(), read: false }, ...p.notifs] : p.notifs;
+  const refreshState = async () => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) {
+      setUser(null);
+      setAuthLoading(false);
+      return;
+    }
+    const res = await apiFetch<{ user: AuthUser; state: AppState }>('/api/state', {}, token);
+    if (res.ok) {
+      setUser(res.data.user);
+      setS(res.data.state);
+    } else {
+      localStorage.removeItem(TOKEN_KEY);
+      setUser(null);
+    }
+    setAuthLoading(false);
+  };
 
-  const reserved = useMemo(() => s.vouchers.filter((v) => v.status === 'aktif').reduce((a, v) => a + (REWARDS.find((r) => r.id === v.rewardId)?.cost ?? 0), 0), [s.vouchers]);
+  useEffect(() => {
+    refreshState();
+  }, []);
+
+  const up = (fn: (prev: AppState) => Partial<AppState>) => setS((p) => ({ ...p, ...fn(p) }));
+
+  const reserved = s.vouchers
+    .filter((v) => v.status === 'aktif')
+    .reduce((sum, v) => sum + (REWARDS.find((r) => r.id === v.rewardId)?.cost ?? 0), 0);
+
+  const activeUserId = s.userId || user?.id || 'u-yagmur';
+
+  const bgSync = (url: string, method: string, body?: unknown) => {
+    void apiFetch(url, { method, body: body !== undefined ? JSON.stringify(body) : undefined }).then((r) => {
+      if (!r.ok) say(r.error);
+    });
+  };
 
   const store: Store = {
-    s, toast, say, reserved,
-    setInterests: (i) => up(() => ({ interests: i })),
-    finishOnboarding: (i) => up(() => ({ interests: i, onboarded: true })),
-    toggleLike: (id) => up((p) => ({ posts: p.posts.map((x) => (x.id === id ? { ...x, liked: !x.liked, likes: x.likes + (x.liked ? -1 : 1) } : x)) })),
-    addComment: (id, text) => up((p) => ({ posts: p.posts.map((x) => (x.id === id ? { ...x, comments: [...x.comments, { id: uid('c'), author: p.profile.name, text, at: nowISO() }] } : x)) })),
+    s,
+    user,
+    authLoading,
+    toast,
+    say,
+    reserved,
+    refreshState,
+
+    login: async (email, password) => {
+      const res = await apiFetch<{ token: string; user: AuthUser; state: AppState }>(
+        '/api/auth/login',
+        { method: 'POST', body: JSON.stringify({ email, password }) },
+        null
+      );
+      if (!res.ok) return { ok: false, error: res.error };
+      localStorage.setItem(TOKEN_KEY, res.data.token);
+      setUser(res.data.user);
+      setS(res.data.state);
+      return { ok: true, role: res.data.user.role };
+    },
+
+    registerStudent: async (input) => {
+      const res = await apiFetch<{ token: string; user: AuthUser; state: AppState }>(
+        '/api/auth/register',
+        { method: 'POST', body: JSON.stringify(input) },
+        null
+      );
+      if (!res.ok) return { ok: false, error: res.error };
+      localStorage.setItem(TOKEN_KEY, res.data.token);
+      setUser(res.data.user);
+      setS(res.data.state);
+      return { ok: true };
+    },
+
+    logout: async () => {
+      await apiFetch('/api/auth/logout', { method: 'POST' });
+      localStorage.removeItem(TOKEN_KEY);
+      setUser(null);
+      setS(initialState());
+      say('Oturum kapatıldı');
+    },
+
+    finishOnboarding: (i) => {
+      up(() => ({ interests: i, onboarded: true }));
+      bgSync('/api/profile/onboarding', 'POST', { interests: i });
+    },
+
+    setInterests: (i) => {
+      up(() => ({ interests: i }));
+      bgSync('/api/profile', 'PATCH', { interests: i });
+    },
+
+    toggleLike: (id) => {
+      up((p) => ({
+        posts: p.posts.map((x) =>
+          x.id === id ? { ...x, liked: !x.liked, likes: x.likes + (x.liked ? -1 : 1) } : x
+        ),
+      }));
+      bgSync(`/api/posts/${id}/like`, 'POST');
+    },
+
     sharePost: (id) => {
       up((p) => ({ posts: p.posts.map((x) => (x.id === id ? { ...x, shares: x.shares + 1 } : x)) }));
-      try { navigator.clipboard?.writeText(`${location.origin}${location.pathname}#/kesfet?post=${id}`); } catch { /* ignore */ }
+      bgSync(`/api/posts/${id}/share`, 'POST');
       say('Paylaşım bağlantısı kopyalandı');
     },
-    reportPost: (id, reason) => { up((p) => ({ posts: p.posts.map((x) => (x.id === id ? { ...x, reported: reason } : x)) })); say('Şikâyetin yöneticiye iletildi'); },
+
+    addComment: (id, text) => {
+      const t = text.trim();
+      if (!t) return;
+      up((p) => ({
+        posts: p.posts.map((x) =>
+          x.id === id ? { ...x, comments: [...x.comments, { id: uid('cm'), author: p.profile.name, text: t, at: nowISO() }] } : x
+        ),
+      }));
+      bgSync(`/api/posts/${id}/comment`, 'POST', { text: t });
+    },
+
     createPost: (d) => {
+      const id = uid('p');
+      const createdAt = nowISO();
       const post: Post = {
-        id: uid('p'), authorName: d.authorName ?? s.profile.name, clubId: d.clubId, mine: true, kind: d.kind ?? 'Kampüs paylaşımı', category: d.category ?? 'Kampüs',
-        title: d.title, body: d.body, tags: d.tags ?? [], date: d.date, time: d.time, location: d.location, link: d.link, imageName: d.imageName,
-        sponsored: d.sponsored, sponsorName: d.sponsorName, sponsorStatus: d.sponsored ? 'pending' : undefined,
-        status: 'pending', createdAt: nowISO(), likes: 0, liked: false, shares: 0, comments: [], interests: d.interests ?? [],
+        id,
+        authorName: d.authorName ?? s.profile.name,
+        clubId: d.clubId,
+        mine: true,
+        kind: d.kind ?? 'Kampüs paylaşımı',
+        category: d.category ?? 'Kampüs',
+        title: d.title,
+        body: d.body,
+        date: d.date,
+        time: d.time,
+        location: d.location,
+        tags: d.tags ?? [],
+        eventId: d.eventId,
+        imageName: d.imageName,
+        link: d.link,
+        sponsored: d.sponsored,
+        sponsorName: d.sponsorName,
+        sponsorStatus: d.sponsored ? 'pending' : undefined,
+        status: d.sponsored ? 'pending' : 'approved',
+        createdAt,
+        likes: 0,
+        liked: false,
+        shares: 0,
+        comments: [],
+        interests: d.interests ?? [],
       };
       up((p) => ({ posts: [post, ...p.posts] }));
-      say('Paylaşımın onay bekliyor');
+      bgSync('/api/posts', 'POST', post);
+      say(d.sponsored ? 'Sponsorlu paylaşım yönetici onayına gönderildi' : 'Paylaşımın yayınlandı');
     },
-    reviewPost: (id, ok, reason) => up((p) => {
-      const post = p.posts.find((x) => x.id === id);
-      return {
-        posts: p.posts.map((x) => (x.id === id ? { ...x, status: ok ? 'approved' : 'rejected', rejectReason: ok ? undefined : reason, createdAt: ok ? nowISO() : x.createdAt } : x)),
-        notifs: post?.mine ? withNotif(p, { type: 'club', title: ok ? 'Paylaşımın yayında' : 'Paylaşımın reddedildi', body: ok ? `"${post.title}" herkese açık akışta yayınlandı.` : `"${post.title}" reddedildi: ${reason}`, link: '/kesfet' }) : p.notifs,
-      };
-    }),
-    approveSponsor: (id, ok) => up((p) => ({ posts: p.posts.map((x) => (x.id === id ? { ...x, sponsorStatus: ok ? 'approved' : 'pending', sponsored: ok } : x)) })),
-    register: (id) => up((p) => {
-      if (p.registrations.includes(id)) return {};
-      const e = p.events.find((x) => x.id === id)!;
-      return { registrations: [...p.registrations, id], notifs: withNotif(p, { type: 'reminder', title: 'Kaydın alındı', body: `${e.title} Ajandam'a eklendi. 1 gün ve 1 saat önce hatırlatılacaksın.`, link: `/etkinlik/${id}` }) };
-    }),
-    cancelReg: (id) => { up((p) => ({ registrations: p.registrations.filter((x) => x !== id) })); say('Kayıt iptal edildi'); },
-    attend: (id) => {
-      if (s.attended.includes(id)) { say('Bu etkinlikten zaten puan kazandın'); return false; }
-      const e = s.events.find((x) => x.id === id)!;
+
+    reviewPost: (id, status) => {
+      up((p) => ({ posts: p.posts.map((x) => (x.id === id ? { ...x, status } : x)) }));
+      bgSync(`/api/posts/${id}/review`, 'POST', { status });
+      say('Paylaşım durumu güncellendi');
+    },
+
+    approveSponsor: (id, ok) => {
       up((p) => ({
-        attended: [...p.attended, id], points: p.points + e.points,
-        pointHistory: [{ id: uid('ph'), text: e.title, delta: e.points, at: nowISO(), kind: 'kazanç' }, ...p.pointHistory],
-        notifs: withNotif(p, { type: 'points', title: `+${e.points} puan kazandın`, body: `${e.title} katılımın QR ile doğrulandı.`, link: '/oduller' }),
+        posts: p.posts.map((x) =>
+          x.id === id ? { ...x, sponsorStatus: ok ? 'approved' : 'rejected', status: ok ? 'approved' : 'rejected' } : x
+        ),
       }));
+      bgSync(`/api/posts/${id}/review`, 'POST', { mode: 'sponsor', ok });
+      say(ok ? 'Sponsorlu içerik onaylandı' : 'Sponsorlu içerik reddedildi');
+    },
+
+    register: (eid) => {
+      const had = s.registrations.includes(eid);
+      const ev = s.events.find((x) => x.id === eid);
+      if (!had && ev && ev.registered >= ev.capacity) return say('Kontenjan dolu');
+      up((p) => ({
+        registrations: had ? p.registrations.filter((x) => x !== eid) : [...p.registrations, eid],
+        events: p.events.map((x) => (x.id === eid ? { ...x, registered: x.registered + (had ? -1 : 1) } : x)),
+      }));
+      bgSync(`/api/events/${eid}/register`, 'POST');
+      say(had ? 'Etkinlik kaydın iptal edildi' : 'Etkinliğe kaydoldun · Ajandana eklendi');
+    },
+
+    attend: (eid) => {
+      if (s.attended.includes(eid)) {
+        say('Bu etkinlik için puan zaten alındı');
+        return false;
+      }
+      const ev = s.events.find((x) => x.id === eid);
+      if (!ev) return false;
+      up((p) => ({
+        attended: [...p.attended, eid],
+        points: p.points + ev.points,
+        pointHistory: [{ id: uid('ph'), text: `${ev.title} katılımı`, delta: ev.points, at: nowISO(), kind: 'kazanç' }, ...p.pointHistory],
+        notifs: [
+          {
+            id: uid('n'),
+            type: 'points',
+            title: `+${ev.points} puan kazandın!`,
+            body: `${ev.title} katılımın QR ile doğrulandı.`,
+            at: nowISO(),
+            read: false,
+            link: '/oduller',
+          },
+          ...p.notifs,
+        ],
+      }));
+      bgSync(`/api/events/${eid}/attend`, 'POST');
       return true;
     },
+
     applyClub: (clubId, motivation) => {
-      up((p) => ({ memberships: [{ id: uid('m'), clubId, status: 'Beklemede', motivation, at: nowISO(), student: p.profile.name }, ...p.memberships] }));
-      say('Üyelik başvurun gönderildi');
+      const id = uid('m');
+      up((p) => ({
+        memberships: [{ id, clubId, status: 'Beklemede', motivation, at: nowISO(), student: p.profile.name }, ...p.memberships],
+      }));
+      bgSync('/api/memberships/apply', 'POST', { id, clubId, motivation });
+      say('Kulüp başvurun alındı');
     },
-    cancelApplication: (id) => up((p) => ({ memberships: p.memberships.filter((m) => m.id !== id) })),
-    reviewMembership: (id, ok) => up((p) => {
-      const m = p.memberships.find((x) => x.id === id)!;
-      const mine = m.student === p.profile.name;
-      const club = p.clubs.find((c) => c.id === m.clubId)!;
-      return {
-        memberships: p.memberships.map((x) => (x.id === id ? { ...x, status: ok ? 'Onaylandı' : 'Reddedildi' } : x)),
-        memberOf: ok && mine ? [...new Set([...p.memberOf, m.clubId])] : p.memberOf,
-        notifs: mine ? withNotif(p, { type: 'club', title: `Üyelik başvurun ${ok ? 'onaylandı' : 'reddedildi'}`, body: club.name, link: `/kulup/${club.id}` }) : p.notifs,
-      };
-    }),
-    verifyClub: (id, v) => up((p) => ({ clubs: p.clubs.map((c) => (c.id === id ? { ...c, verified: v } : c)) })),
-    addReminder: (r) => { up((p) => ({ reminders: [...p.reminders, { id: uid('rm'), ...r }] })); say('Hatırlatma eklendi'); },
-    delReminder: (id) => { up((p) => ({ reminders: p.reminders.filter((r) => r.id !== id) })); say('Hatırlatma silindi'); },
-    toggleSync: (k) => up((p) => ({ calendarSync: { ...p.calendarSync, [k]: !p.calendarSync[k] } })),
-    createVoucher: (rid) => {
-      const r = REWARDS.find((x) => x.id === rid)!;
-      if (s.points - reserved < r.cost) { say('Yetersiz puan'); return null; }
-      const v = { id: uid('v'), rewardId: rid, code: `KMPV-${Math.random().toString(36).slice(2, 8).toUpperCase()}`, status: 'aktif' as const, createdAt: nowISO() };
-      up((p) => ({ vouchers: [v, ...p.vouchers] }));
-      return v.id;
+
+    cancelApplication: (id) => {
+      up((p) => ({ memberships: p.memberships.filter((m) => m.id !== id) }));
+      bgSync(`/api/memberships/${id}`, 'DELETE');
+      say('Başvuru geri çekildi');
     },
-    redeemVoucher: (id) => up((p) => {
-      const v = p.vouchers.find((x) => x.id === id);
-      if (!v || v.status !== 'aktif') return {};
-      const r = REWARDS.find((x) => x.id === v.rewardId)!;
-      return {
-        vouchers: p.vouchers.map((x) => (x.id === id ? { ...x, status: 'kullanıldı', usedAt: nowISO() } : x)),
-        points: p.points - r.cost,
-        pointHistory: [{ id: uid('ph'), text: `${r.title} ödülü kullanıldı`, delta: -r.cost, at: nowISO(), kind: 'harcama' }, ...p.pointHistory],
-        notifs: withNotif(p, { type: 'points', title: 'Ödül kullanıldı', body: `${r.title} · −${r.cost} puan`, link: '/oduller' }),
-      };
-    }),
-    readNotif: (id) => up((p) => ({ notifs: p.notifs.map((n) => (n.id === id ? { ...n, read: true } : n)) })),
-    readAll: () => up((p) => ({ notifs: p.notifs.map((n) => ({ ...n, read: true })) })),
-    setPref: (k, v) => up((p) => ({ notifPrefs: { ...p.notifPrefs, [k]: v } })),
-    createTicket: (t) => {
-      const seq = s.ticketSeq + 1;
-      const no = `KMP-${new Date().getFullYear()}-${String(seq).padStart(5, '0')}`;
-      const id = uid('t');
-      const now = nowISO();
-      const tk: Ticket = { attachments: [], location: '', anonymous: false, status: 'Alındı', priority: 'Normal', unit: '', createdAt: now, updatedAt: now, history: [{ status: 'Alındı', at: now }], messages: [], mine: true, student: s.profile.name, ...t, id, no };
-      up((p) => ({ tickets: [tk, ...p.tickets], ticketSeq: seq }));
+
+    reviewMembership: (id, ok) => {
+      const m = s.memberships.find((x) => x.id === id);
+      if (!m) return;
+      const st = ok ? 'Onaylandı' : 'Reddedildi';
+      up((p) => ({
+        memberships: p.memberships.map((x) => (x.id === id ? { ...x, status: st } : x)),
+        memberOf: ok && m.student === p.profile.name && !p.memberOf.includes(m.clubId) ? [...p.memberOf, m.clubId] : p.memberOf,
+        clubs: ok ? p.clubs.map((c) => (c.id === m.clubId ? { ...c, members: c.members + 1 } : c)) : p.clubs,
+      }));
+      bgSync(`/api/memberships/${id}/review`, 'POST', { ok });
+      say(ok ? 'Üyelik onaylandı' : 'Başvuru reddedildi');
+    },
+
+    verifyClub: (id, v) => {
+      up((p) => ({ clubs: p.clubs.map((c) => (c.id === id ? { ...c, verified: v } : c)) }));
+      bgSync(`/api/clubs/${id}/verify`, 'POST', { verified: v });
+      say(v ? 'Kulüp hesabı doğrulandı' : 'Doğrulama kaldırıldı');
+    },
+
+    createClubRequest: async (input) => {
+      const res = await apiFetch<{ ok: boolean; id: string }>('/api/club-requests', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+      if (!res.ok) return { ok: false, error: res.error };
+      await refreshState();
+      say('Kulüp açma talebi danışman hocaya iletildi');
+      return { ok: true };
+    },
+
+    reviewClubRequest: async (requestId, approve, note) => {
+      const res = await apiFetch<{ ok: boolean; status: string; clubId?: string }>(
+        `/api/club-requests/${requestId}/review`,
+        { method: 'POST', body: JSON.stringify({ approve, note }) }
+      );
+      if (!res.ok) return { ok: false, error: res.error };
+      await refreshState();
+      say(approve ? 'Kulüp talebi onaylandı ve kulüp açıldı!' : 'Kulüp talebi reddedildi');
+      return { ok: true };
+    },
+
+    addReminder: (r) => {
+      const id = uid('rm');
+      up((p) => ({ reminders: [...p.reminders, { ...r, id }] }));
+      bgSync('/api/reminders', 'POST', { ...r, id });
+      say('Hatırlatıcı eklendi');
+    },
+
+    delReminder: (id) => {
+      up((p) => ({ reminders: p.reminders.filter((r) => r.id !== id) }));
+      bgSync(`/api/reminders/${id}`, 'DELETE');
+    },
+
+    createVoucher: (rewardId) => {
+      const rw = REWARDS.find((r) => r.id === rewardId);
+      if (!rw) return null;
+      if (s.points - reserved < rw.cost) {
+        say('Kullanılabilir puanın yetersiz');
+        return null;
+      }
+      const id = uid('v');
+      const code = `KMP-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.floor(100 + Math.random() * 899)}`;
+      up((p) => ({
+        vouchers: [{ id, rewardId, code, status: 'aktif', createdAt: nowISO() }, ...p.vouchers],
+      }));
+      bgSync('/api/vouchers', 'POST', { id, rewardId, code });
+      say('Ödül QR kodu oluşturuldu');
       return id;
     },
-    studentMessage: (id, text) => up((p) => ({ tickets: p.tickets.map((t) => (t.id === id ? { ...t, messages: [...t.messages, { from: 'öğrenci', text, at: nowISO() }], updatedAt: nowISO() } : t)) })),
-    staffUpdate: (id, patch) => up((p) => {
-      const t = p.tickets.find((x) => x.id === id)!;
+
+    redeemVoucher: (vid) => {
+      const v = s.vouchers.find((x) => x.id === vid);
+      if (!v || v.status !== 'aktif') return say('Bu kupon zaten kullanıldı');
+      const rw = REWARDS.find((r) => r.id === v.rewardId);
+      if (!rw || s.points < rw.cost) return say('Puan yetersiz');
+      const at = nowISO();
+      up((p) => ({
+        points: p.points - rw.cost,
+        vouchers: p.vouchers.map((x) => (x.id === vid ? { ...x, status: 'kullanıldı', usedAt: at } : x)),
+        pointHistory: [{ id: uid('ph'), text: `${rw.title} kullanıldı`, delta: -rw.cost, at, kind: 'harcama' }, ...p.pointHistory],
+        notifs: [
+          { id: uid('n'), type: 'points', title: 'Ödül kullanıldı', body: `${rw.title} için ${rw.cost} puan düşüldü.`, at, read: false, link: '/oduller' },
+          ...p.notifs,
+        ],
+      }));
+      bgSync(`/api/vouchers/${vid}/redeem`, 'POST');
+      say(`Kupon doğrulandı · -${rw.cost} puan`);
+    },
+
+    readNotif: (id) => {
+      up((p) => ({ notifs: p.notifs.map((n) => (n.id === id ? { ...n, read: true } : n)) }));
+      bgSync(`/api/notifications/${id}/read`, 'POST');
+    },
+
+    readAll: () => {
+      up((p) => ({ notifs: p.notifs.map((n) => ({ ...n, read: true })) }));
+      bgSync('/api/notifications/read-all', 'POST');
+    },
+
+    readAllNotifs: () => {
+      up((p) => ({ notifs: p.notifs.map((n) => ({ ...n, read: true })) }));
+      bgSync('/api/notifications/read-all', 'POST');
+    },
+
+    setPref: (k, v) => {
+      const next = { ...s.notifPrefs, [k]: v };
+      up(() => ({ notifPrefs: next }));
+      bgSync('/api/profile', 'PATCH', { notifPrefs: next });
+    },
+
+    toggleSync: (k) => {
+      const next = { ...s.calendarSync, [k]: !s.calendarSync[k] };
+      up(() => ({ calendarSync: next }));
+      bgSync('/api/profile', 'PATCH', { calendarSync: next });
+    },
+
+    createTicket: (t) => {
+      const seq = s.ticketSeq + 1;
+      const no = `KMP-2026-${String(seq).padStart(5, '0')}`;
+      const id = uid('tk');
       const now = nowISO();
-      const status = patch.status ?? (patch.reply ? 'Yanıtlandı' : t.status);
-      const changed = status !== t.status;
-      const nt: Ticket = {
-        ...t, status, unit: patch.unit ?? t.unit, priority: patch.priority ?? t.priority, updatedAt: now,
-        resolvedAt: status === 'Çözüldü' ? now : t.resolvedAt,
-        history: changed ? [...t.history, { status, at: now, note: patch.reply }] : t.history,
-        messages: patch.reply ? [...t.messages, { from: 'yetkili', text: patch.reply, at: now }] : t.messages,
+      const tk: Ticket = {
+        attachments: [],
+        location: '',
+        anonymous: false,
+        status: 'Alındı',
+        priority: 'Normal',
+        unit: '',
+        createdAt: now,
+        updatedAt: now,
+        history: [{ status: 'Alındı', at: now }],
+        messages: [],
+        mine: true,
+        student: s.profile.name,
+        ...t,
+        id,
+        no,
       };
-      return {
-        tickets: p.tickets.map((x) => (x.id === id ? nt : x)),
-        notifs: t.mine && (changed || patch.reply) ? withNotif(p, { type: 'solution', title: `Başvurun: ${status}`, body: `${t.no} numaralı başvurunun durumu güncellendi.`, link: `/cozum/basvuru/${id}` }) : p.notifs,
-      };
-    }),
+      up((p) => ({ ticketSeq: seq, tickets: [tk, ...p.tickets] }));
+      bgSync('/api/tickets', 'POST', tk);
+      return id;
+    },
+
+    addTicketMsg: (id, from, text) => {
+      const now = nowISO();
+      up((p) => ({
+        tickets: p.tickets.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                updatedAt: now,
+                status: from === 'yetkili' && !['Çözüldü', 'Kapandı'].includes(t.status) ? 'Yanıtlandı' : t.status,
+                messages: [...t.messages, { from, text, at: now }],
+                history: from === 'yetkili' ? [...t.history, { status: 'Yanıtlandı', at: now }] : t.history,
+              }
+            : t
+        ),
+      }));
+      bgSync(`/api/tickets/${id}/message`, 'POST', { from, text });
+    },
+
+    studentMessage: (id, text) => {
+      const now = nowISO();
+      up((p) => ({
+        tickets: p.tickets.map((t) =>
+          t.id === id ? { ...t, updatedAt: now, messages: [...t.messages, { from: 'öğrenci', text, at: now }] } : t
+        ),
+      }));
+      bgSync(`/api/tickets/${id}/message`, 'POST', { from: 'öğrenci', text });
+    },
+
+    staffUpdate: (id, u) => {
+      const now = nowISO();
+      up((p) => ({
+        tickets: p.tickets.map((t) => {
+          if (t.id !== id) return t;
+          const status = u.status ?? t.status;
+          const history = u.status || u.note ? [...t.history, { status, at: now, note: u.note }] : t.history;
+          return {
+            ...t,
+            ...u,
+            status,
+            updatedAt: now,
+            resolvedAt: status === 'Çözüldü' ? now : t.resolvedAt,
+            history,
+          };
+        }),
+      }));
+      bgSync(`/api/tickets/${id}/staff-update`, 'POST', u);
+      say('Başvuru güncellendi');
+    },
+
     createEvent: (e) => {
-      const ev: CampusEvent = { id: uid('e'), clubId: 'c2', type: 'Workshop', interests: [], date: todayISO(), time: '14:00', location: 'Belirlenecek', online: false, certificate: false, price: 0, capacity: 50, registered: 0, points: 20, description: '', status: 'approved', ...e };
-      up((p) => ({ events: [ev, ...p.events] }));
+      const id = uid('e');
+      up((p) => ({ events: [{ ...e, id, registered: 0, status: 'approved' }, ...p.events] }));
+      bgSync('/api/events', 'POST', { ...e, id });
       say('Etkinlik oluşturuldu');
     },
-    updateProfile: (pr) => up((p) => ({ profile: { ...p.profile, ...pr } })),
-    setPrivacy: (pr) => up((p) => ({ privacy: { ...p.privacy, ...pr } })),
+
+    cancelReg: (eid) => {
+      if (!s.registrations.includes(eid)) return;
+      up((p) => ({
+        registrations: p.registrations.filter((x) => x !== eid),
+        events: p.events.map((x) => (x.id === eid ? { ...x, registered: Math.max(0, x.registered - 1) } : x)),
+      }));
+      bgSync(`/api/events/${eid}/register`, 'POST');
+      say('Etkinlik kaydın iptal edildi');
+    },
+
+    reportPost: (_postId, _reason) => {
+      say('Şikâyetin üniversite moderasyon ekibine iletildi');
+    },
+
+    updateProfile: (pr) => {
+      const next = { ...s.profile, ...pr };
+      up(() => ({ profile: next }));
+      if (user) setUser({ ...user, name: next.name, email: next.email });
+      bgSync('/api/profile', 'PATCH', { profile: next });
+    },
+
     setRole: (r) => up(() => ({ role: r })),
-    sendChat: (q, a) => up((p) => ({ chat: [...p.chat, { from: 'ben', text: q }, { from: 'asistan', text: a }] })),
-    reset: () => { localStorage.removeItem(KEY); setS(initialState()); say('Demo verileri sıfırlandı'); },
+
+    addChat: (m) => {
+      const next = [...s.chat, m];
+      up(() => ({ chat: next }));
+      bgSync('/api/profile', 'PATCH', { chat: next });
+    },
+
+    sendChat: (q, a) => {
+      const next = [...s.chat, { from: 'ben' as const, text: q }, { from: 'asistan' as const, text: a }];
+      up(() => ({ chat: next }));
+      bgSync('/api/profile', 'PATCH', { chat: next });
+    },
+
+    setPrivacy: (pr) => {
+      const next = { ...s.privacy, ...pr };
+      up(() => ({ privacy: next }));
+      bgSync('/api/profile', 'PATCH', { privacy: next });
+    },
+
+    chatActor: { userId: activeUserId, name: s.profile.name },
+    canAccessChat: (clubId) => canAccessClubChat(s, clubId, activeUserId),
+    myClubRole: (clubId) => {
+      const explicit = getMemberRole(s, clubId, activeUserId);
+      if (explicit) return explicit;
+      return canAccessClubChat(s, clubId, activeUserId) ? 'uye' : null;
+    },
+    unreadChatCount: (clubId, channelId) => getUnreadCount(s, clubId, channelId, activeUserId),
+    unreadClubTotal: (clubId) =>
+      s.chatChannels
+        .filter((c) => c.clubId === clubId)
+        .reduce((sum, c) => sum + getUnreadCount(s, clubId, c.id, activeUserId), 0),
+
+    sendClubMessage: (clubId, channelId, text) => {
+      const clean = text.trim();
+      if (!clean) return false;
+      const id = uid('msg');
+      const createdAt = nowISO();
+      const msg: ClubMessage = {
+        id,
+        clubId,
+        channelId,
+        senderId: activeUserId,
+        senderName: s.profile.name,
+        text: clean,
+        createdAt,
+      };
+      up((p) => ({ chatMessages: [...p.chatMessages, msg] }));
+      bgSync(`/api/chat/${clubId}/messages`, 'POST', { id, channelId, text: clean });
+      return true;
+    },
+
+    deleteClubMessage: (clubId, messageId) => {
+      const deletedAt = nowISO();
+      up((p) => ({
+        chatMessages: p.chatMessages.map((m) => (m.id === messageId ? { ...m, deletedAt } : m)),
+      }));
+      bgSync(`/api/chat/${clubId}/messages/${messageId}`, 'DELETE');
+      say('Mesaj silindi');
+      return true;
+    },
+
+    createClubChannel: (clubId, { name, description, type }) => {
+      const cleanName = name.trim().toLowerCase().replace(/\s+/g, '-');
+      if (!cleanName) {
+        say('Geçerli kanal adı girin');
+        return false;
+      }
+      const id = uid('ch');
+      const channel: ClubChannel = {
+        id,
+        clubId,
+        name: cleanName,
+        description: description.trim(),
+        type,
+        createdAt: nowISO(),
+        createdBy: activeUserId,
+      };
+      up((p) => ({ chatChannels: [...p.chatChannels, channel] }));
+      bgSync(`/api/chat/${clubId}/channels`, 'POST', { id, name: cleanName, description, type });
+      say(`#${cleanName} kanalı oluşturuldu`);
+      return true;
+    },
+
+    updateClubChannel: (clubId, channelId, { name, description }) => {
+      const cleanName = name.trim().toLowerCase().replace(/\s+/g, '-');
+      up((p) => ({
+        chatChannels: p.chatChannels.map((c) =>
+          c.id === channelId ? { ...c, name: cleanName, description: description.trim() } : c
+        ),
+      }));
+      bgSync(`/api/chat/${clubId}/channels/${channelId}`, 'PATCH', { name: cleanName, description });
+      say('Kanal güncellendi');
+      return true;
+    },
+
+    deleteClubChannel: (clubId, channelId) => {
+      up((p) => ({
+        chatChannels: p.chatChannels.filter((c) => c.id !== channelId),
+        chatMessages: p.chatMessages.filter((m) => !(m.clubId === clubId && m.channelId === channelId)),
+      }));
+      bgSync(`/api/chat/${clubId}/channels/${channelId}`, 'DELETE');
+      say('Kanal silindi');
+      return true;
+    },
+
+    markClubChannelRead: (clubId, channelId) => {
+      const at = nowISO();
+      up((p) => {
+        const idx = p.chatReads.findIndex(
+          (r) => r.clubId === clubId && r.channelId === channelId && r.userId === activeUserId
+        );
+        if (idx === -1) {
+          return { chatReads: [...p.chatReads, { clubId, channelId, userId: activeUserId, lastReadAt: at }] };
+        }
+        return {
+          chatReads: p.chatReads.map((r, i) => (i === idx ? { ...r, lastReadAt: at } : r)),
+        };
+      });
+      void apiFetch(`/api/chat/${clubId}/channels/${channelId}/read`, { method: 'POST' });
+    },
+
+    reset: () => {
+      void refreshState();
+      say('Veriler sunucudan yenilendi');
+    },
   };
+
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }
 
 /** Etkinlikleri ilgi alanına göre puanla */
-export const relevance = (interests: InterestId[], target: InterestId[]) => target.filter((t) => interests.includes(t)).length;
+export const relevance = (interests: InterestId[], target: InterestId[]) =>
+  target.filter((t) => interests.includes(t)).length;

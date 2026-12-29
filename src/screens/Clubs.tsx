@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Search, BadgeCheck, Mail, AtSign, Users } from 'lucide-react';
+import { Search, BadgeCheck, Mail, AtSign, Users, MessageCircle, Lock } from 'lucide-react';
 import { useStore, relevance } from '../store';
-import { Badge, Btn, Card, Chip, ClubLogo, DemoTag, EventCard, Field, Sheet, TopBar, Empty, BellButton } from '../ui';
+import { Badge, Btn, Card, Chip, ClubLogo, EventCard, Field, Sheet, TopBar, Empty, BellButton } from '../ui';
 import { fmtStamp, relTime } from '../lib/dates';
 import type { Club } from '../types';
 
@@ -29,7 +29,6 @@ export default function Clubs() {
         <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">{cats.map((c) => <Chip key={c} active={cat === c} onClick={() => setCat(c)}>{c}</Chip>)}</div>
       </div>
       <div className="space-y-3 px-4 pt-3">
-        <div className="flex items-center gap-2 text-[11px] text-navy-300"><DemoTag text="Örnek veri" /> Gerçek kulüp listesi üniversitenin yetkili kayıtlarından alınmalıdır.</div>
         {list.map((c) => <ClubCard key={c.id} c={c} onOpen={() => nav(`/kulup/${c.id}`)} />)}
         {!list.length && <Empty text="Kulüp bulunamadı" />}
       </div>
@@ -47,7 +46,7 @@ function ClubCard({ c, onOpen }: { c: Club; onOpen: () => void }) {
         <ClubLogo club={c} size={52} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1 text-sm font-extrabold">{c.name}{c.verified && <BadgeCheck size={14} className="text-turq-500" />}</div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-1.5"><Badge>{c.category}</Badge><span className="flex items-center gap-1 text-[11px] text-navy-400"><Users size={12} />{c.members} üye (örnek)</span></div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5"><Badge>{c.category}</Badge><span className="flex items-center gap-1 text-[11px] text-navy-400"><Users size={12} />{c.members} üye</span></div>
           <p className="mt-1.5 line-clamp-2 text-xs text-navy-500">{c.description}</p>
         </div>
       </div>
@@ -62,7 +61,7 @@ function ClubCard({ c, onOpen }: { c: Club; onOpen: () => void }) {
 export function ClubDetail() {
   const { id } = useParams();
   const [sp] = useSearchParams();
-  const { s, applyClub, cancelApplication } = useStore();
+  const { s, applyClub, cancelApplication, canAccessChat, unreadClubTotal } = useStore();
   const nav = useNavigate();
   const [open, setOpen] = useState(sp.get('basvur') === '1');
   const [why, setWhy] = useState('');
@@ -72,12 +71,14 @@ export function ClubDetail() {
   const m = s.memberships.find((x) => x.clubId === c.id && x.student === s.profile.name);
   const events = s.events.filter((e) => e.clubId === c.id);
   const posts = s.posts.filter((p) => p.clubId === c.id && p.status === 'approved');
+  const chatAccess = canAccessChat(c.id);
+  const chatUnread = chatAccess ? unreadClubTotal(c.id) : 0;
   return (
     <div className="pb-8">
       <TopBar title="Kulüp Detayı" />
       <div className={`mx-4 rounded-3xl bg-gradient-to-br p-5 text-white ${c.hue}`}>
         <div className="flex items-center gap-3"><div className="grid h-14 w-14 place-items-center rounded-2xl bg-white/20 text-lg font-extrabold">{c.name.split(' ').slice(0, 2).map((w) => w[0]).join('')}</div>
-          <div><div className="flex items-center gap-1 text-lg font-extrabold">{c.name}{c.verified && <BadgeCheck size={16} />}</div><div className="text-xs text-white/70">{c.category} · {c.members} üye (örnek)</div></div></div>
+          <div><div className="flex items-center gap-1 text-lg font-extrabold">{c.name}{c.verified && <BadgeCheck size={16} />}</div><div className="text-xs text-white/70">{c.category} · {c.members} üye</div>{c.advisorName && <div className="mt-0.5 text-[11px] text-white/80">Danışman: {c.advisorName}</div>}</div></div>
         <p className="mt-3 text-sm text-white/85">{c.description}</p>
       </div>
       <div className="mt-3 px-4">
@@ -87,12 +88,23 @@ export function ClubDetail() {
             {m.status === 'Beklemede' && <Btn v="danger" className="!py-1.5 !text-xs" onClick={() => cancelApplication(m.id)}>Başvuruyu geri çek</Btn>}
             {m.status === 'Reddedildi' && <Btn className="!py-1.5 !text-xs" onClick={() => { cancelApplication(m.id); setOpen(true); }}>Tekrar başvur</Btn>}</Card>
         ) : <Btn full onClick={() => setOpen(true)}>Üyelik Başvurusu Yap</Btn>}
+
+        <Card className="mt-3 !p-3" onClick={() => nav(`/kulup/${c.id}/sohbet`)}>
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-navy-50 text-navy-600"><MessageCircle size={18} /></div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-navy-700">Kulüp Sohbet Alanı {chatUnread > 0 && <span className="grid min-w-[20px] place-items-center rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white">{chatUnread}</span>}</div>
+              <div className="text-[11px] text-navy-400">{chatAccess ? 'Kanallara katıl, duyuruları ve mesajları takip et.' : 'Yalnızca onaylı üyeler erişebilir.'}</div>
+            </div>
+            {!chatAccess ? <Lock size={16} className="text-navy-300" /> : <span className="text-xs font-semibold text-turq-600">Aç</span>}
+          </div>
+        </Card>
         <div className="mt-4 flex gap-2">{(['hakkinda', 'etkinlik', 'duyuru'] as const).map((t) => <Chip key={t} active={tab === t} onClick={() => setTab(t)}>{{ hakkinda: 'Hakkında', etkinlik: `Etkinlikler (${events.length})`, duyuru: `Duyurular (${posts.length})` }[t]}</Chip>)}</div>
         {tab === 'hakkinda' && (
           <div className="mt-3 space-y-3">
             <Card><h3 className="text-sm font-extrabold">Kulüp hakkında</h3><p className="mt-1 text-sm text-navy-500">{c.about}</p></Card>
             <Card><h3 className="text-sm font-extrabold">Amaç ve faaliyetler</h3><ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-navy-500">{c.goals.map((g) => <li key={g}>{g}</li>)}</ul></Card>
-            <Card><h3 className="text-sm font-extrabold">İletişim</h3><div className="mt-2 space-y-1.5 text-sm text-navy-500"><div className="flex items-center gap-2"><Mail size={14} />{c.email}</div><div className="flex items-center gap-2"><AtSign size={14} />{c.instagram}</div></div><div className="mt-2"><DemoTag text="Örnek iletişim bilgisi" /></div></Card>
+            <Card><h3 className="text-sm font-extrabold">İletişim</h3><div className="mt-2 space-y-1.5 text-sm text-navy-500"><div className="flex items-center gap-2"><Mail size={14} />{c.email}</div><div className="flex items-center gap-2"><AtSign size={14} />{c.instagram}</div></div></Card>
             {m && m.status !== 'Beklemede' && null}
             {s.memberships.filter((x) => x.clubId === c.id && x.student === s.profile.name).map((x) => <Card key={x.id}><h3 className="text-sm font-extrabold">Başvuru geçmişin</h3><div className="mt-1 text-xs text-navy-500">{fmtStamp(x.at)} · {x.status}</div><div className="mt-1 text-xs italic text-navy-400">"{x.motivation}"</div></Card>)}
           </div>)}

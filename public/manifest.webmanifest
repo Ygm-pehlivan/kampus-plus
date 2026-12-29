@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "BŞEÜ Kampüs+",
+  "short_name": "Kampüs+",
+  "description": "Bilecik Şeyh Edebali Üniversitesi Akıllı Kampüs Uygulaması",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0E1F4A",
+  "theme_color": "#0E1F4A",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

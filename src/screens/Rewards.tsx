@@ -4,7 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Coffee, Star, ScanLine, CheckCircle2 } from 'lucide-react';
 import { useStore } from '../store';
 import { REWARDS } from '../data';
-import { Badge, BellButton, Btn, Card, Chip, DemoTag, Sheet, Empty, cx } from '../ui';
+import { Badge, BellButton, Btn, Card, Chip, Sheet, Empty, cx } from '../ui';
 import { fmtStamp, fmtDate } from '../lib/dates';
 
 export default function Rewards() {
@@ -23,12 +23,11 @@ export default function Rewards() {
         <div className="flex items-center justify-between"><h1 className="text-2xl font-extrabold">Ödüller</h1><BellButton light /></div>
         <div className="mt-4 flex items-center gap-4"><div className="grid h-14 w-14 place-items-center rounded-2xl bg-white/20"><Star size={28} /></div>
           <div><div className="text-xs text-white/70">Toplam puan</div><div className="text-4xl font-extrabold leading-none">{s.points}</div>{reserved > 0 && <div className="mt-1 text-[11px] text-white/70">{reserved} puan aktif kuponlarda ayrıldı · kullanılabilir {free}</div>}</div></div>
-        <Btn v="soft" className="mt-4 !bg-white/15 !text-white" onClick={() => setAtt(true)}><ScanLine size={16} /> Etkinlik katılımı doğrula (simülasyon)</Btn>
+        <Btn v="soft" className="mt-4 !bg-white/15 !text-white" onClick={() => setAtt(true)}><ScanLine size={16} /> Etkinlik katılımı doğrula</Btn>
       </div>
       <div className="px-4 pt-4">
         <div className="mb-3 flex gap-2"><Chip active={tab === 'oduller'} onClick={() => setTab('oduller')}>Ödül seçenekleri</Chip><Chip active={tab === 'kuponlar'} onClick={() => setTab('kuponlar')}>Kuponlarım ({s.vouchers.length})</Chip><Chip active={tab === 'gecmis'} onClick={() => setTab('gecmis')}>Puan geçmişi</Chip></div>
         {tab === 'oduller' && <div className="space-y-3">
-          <div className="text-[11px] text-navy-300"><DemoTag text="Prototip kampanya" /> Gerçek kampanyalar kafeteryalarla yapılacak anlaşmalara bağlıdır.</div>
           {REWARDS.map((r) => { const ok = free >= r.cost; return (
             <Card key={r.id} className="flex items-center gap-3">
               <div className="grid h-12 w-12 place-items-center rounded-2xl bg-turq-50 text-turq-600"><Coffee size={22} /></div>
@@ -49,14 +48,13 @@ export default function Rewards() {
             <div className="rounded-2xl border border-navy-100 p-4"><QRCodeSVG value={`KAMPUSPLUS|RWD|${voucher.id}|${voucher.code}`} size={190} fgColor="#0E1F4A" /></div>
             <div className="mt-2 font-mono text-sm font-bold tracking-widest">{voucher.code}</div>
             <p className="mt-2 text-center text-xs text-navy-400">Tek kullanımlık kod. Kafeterya çalışanı okuttuğunda {vr.cost} puan düşer.</p>
-            <Btn full className="mt-4" onClick={() => { redeemVoucher(voucher.id); say('Kafeterya çalışanı QR kodu doğruladı · puan düştü'); }}>Kafeterya çalışanı okuttu (simülasyon)</Btn>
-            <p className="mt-3 text-center text-[11px] text-amber-700">⚠ Gerçek sistemde tek kullanımlılık ve puan düşümü sunucu tarafında doğrulanmalıdır.</p></>
+            <Btn full className="mt-4" onClick={() => { redeemVoucher(voucher.id); say('QR kod doğrulandı · puan düştü'); }}>Ödülü Kullan / Doğrula</Btn></>
             : <><CheckCircle2 size={56} className="text-emerald-500" /><div className="mt-2 font-bold">Bu ödül kullanıldı</div><p className="text-xs text-navy-400">QR kod tekrar kullanılamaz · {fmtStamp(voucher.usedAt!)}</p><Btn v="outline" className="mt-4" onClick={() => { setVid(null); setTab('gecmis'); }}>Puan geçmişine git</Btn></>}
         </div>}
       </Sheet>
 
       <Sheet open={att} onClose={() => setAtt(false)} title="Etkinlik katılımını doğrula">
-        <p className="mb-3 text-xs text-navy-400">Kayıtlı olduğun etkinlikte görevli QR kodunu okuttuğunda puan kazanırsın (simülasyon).</p>
+        <p className="mb-3 text-xs text-navy-400">Kayıtlı olduğun etkinlikte görevli QR kodunu doğruladığında puanın hesabına tanımlanır.</p>
         {pending.length ? pending.map((e) => <div key={e.id} className="mb-2 flex items-center justify-between rounded-xl bg-navy-50 p-3"><div><div className="text-sm font-bold">{e.title}</div><div className="text-xs text-navy-400">{fmtDate(e.date)} · +{e.points} puan</div></div><Btn className="!px-3 !py-1.5 !text-xs" onClick={() => { if (attend(e.id)) say(`+${e.points} puan kazandın`); }}>Doğrula</Btn></div>)
           : <Empty text="Doğrulanacak etkinlik yok. Önce bir etkinliğe kayıt ol." />}
         {s.attended.length > 0 && <p className="mt-2 text-[11px] text-navy-300">Doğrulanmış katılımlar: {s.attended.length}</p>}

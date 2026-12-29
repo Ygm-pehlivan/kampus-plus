@@ -1,5 +1,6 @@
-import type { AppState, Club, CampusEvent, InterestId, Post, Reward, Ticket } from './types';
+import type { AppState, Club, CampusEvent, ClubChannel, ClubMemberRole, ClubMessage, InterestId, Post, Reward, Ticket } from './types';
 import { offsetISO, nowISO } from './lib/dates';
+import { CURRENT_USER_ID } from './lib/chatRepo';
 
 export const INTERESTS: { id: InterestId; label: string }[] = [
   { id: 'ai', label: 'Yapay zekâ ve teknoloji' },
@@ -25,9 +26,9 @@ export const TICKET_CATEGORIES = [
 export const UNITS = ['Öğrenci İşleri Daire Başkanlığı', 'Sağlık Kültür ve Spor Daire Başkanlığı', 'Bilgi İşlem Daire Başkanlığı', 'Yapı İşleri ve Teknik Daire Başkanlığı', 'Kütüphane ve Dokümantasyon', 'Fakülte Dekanlığı', 'Güvenlik Amirliği'];
 
 export const REWARDS: Reward[] = [
-  { id: 'r1', title: 'Kahvede %20 indirim', cost: 100, place: 'Kampüs Kafeterya (demo)', desc: 'Seçtiğin herhangi bir sıcak kahvede geçerli.' },
-  { id: 'r2', title: 'Ücretsiz kahve', cost: 200, place: 'Kampüs Kafeterya (demo)', desc: 'Orta boy filtre veya latte.' },
-  { id: 'r3', title: 'Kahve + kruvasan', cost: 300, place: 'Kampüs Kafeterya (demo)', desc: 'Kahve ve taze kruvasan menüsü.' },
+  { id: 'r1', title: 'Kahvede %20 indirim', cost: 100, place: 'Kampüs Kafeterya', desc: 'Seçtiğin herhangi bir sıcak kahvede geçerli.' },
+  { id: 'r2', title: 'Ücretsiz kahve', cost: 200, place: 'Kampüs Kafeterya', desc: 'Orta boy filtre veya latte.' },
+  { id: 'r3', title: 'Kahve + kruvasan', cost: 300, place: 'Kampüs Kafeterya', desc: 'Kahve ve taze kruvasan menüsü.' },
 ];
 
 const g = ['from-navy-600 to-turq-500', 'from-turq-600 to-navy-500', 'from-navy-700 to-blue-500', 'from-sky-600 to-turq-400', 'from-indigo-700 to-sky-500', 'from-navy-500 to-teal-400', 'from-slate-700 to-turq-500', 'from-navy-800 to-turq-600'];
@@ -102,6 +103,59 @@ export const MY_TICKET_SEED: Ticket[] = [
   })),
 ];
 
+const DEFAULT_CHANNELS: Array<{ key: string; name: string; description: string; type: ClubChannel['type'] }> = [
+  { key: 'genel', name: 'genel', description: 'Kulüp üyeleri için genel sohbet', type: 'text' },
+  { key: 'duyurular', name: 'duyurular', description: 'Yönetim duyuruları ve önemli bilgiler', type: 'announcement' },
+  { key: 'etkinlik-organizasyon', name: 'etkinlik-organizasyon', description: 'Etkinlik planlama ve görev paylaşımı', type: 'text' },
+  { key: 'proje-ve-calismalar', name: 'proje-ve-calismalar', description: 'Projeler, kaynaklar ve çalışma notları', type: 'text' },
+];
+
+const makeChannels = (clubId: string, createdBy: string): ClubChannel[] =>
+  DEFAULT_CHANNELS.map((c, i) => ({
+    id: `ch-${clubId}-${c.key}`,
+    clubId,
+    name: c.name,
+    description: c.description,
+    type: c.type,
+    createdAt: new Date(Date.now() - (30 - i) * 86400e3).toISOString(),
+    createdBy,
+  }));
+
+export const CHAT_CHANNELS: ClubChannel[] = CLUBS.flatMap((c) => makeChannels(c.id, c.id === 'c2' ? CURRENT_USER_ID : 'system'));
+
+export const CHAT_ROLES: ClubMemberRole[] = [
+  { clubId: 'c2', userId: CURRENT_USER_ID, role: 'baskan' },
+  // Demo: another member in c2 for realism
+  { clubId: 'c2', userId: 'u-elif', role: 'uye' },
+  // Demo: c4 has a manager (not current user) so c1/c4 access rules are visible
+  { clubId: 'c4', userId: 'u-mert', role: 'uye' },
+];
+
+const msg = (id: string, clubId: string, channelKey: string, senderId: string, senderName: string, text: string, minsAgo: number): ClubMessage => ({
+  id,
+  clubId,
+  channelId: `ch-${clubId}-${channelKey}`,
+  senderId,
+  senderName,
+  text,
+  createdAt: new Date(Date.now() - minsAgo * 60e3).toISOString(),
+});
+
+export const CHAT_MESSAGES: ClubMessage[] = [
+  msg('m-c2-g1', 'c2', 'genel', 'u-elif', 'Elif K. (demo)', 'Herkese merhaba! Yeni dönem çalışmalarımıza hoş geldiniz.', 180),
+  msg('m-c2-g2', 'c2', 'genel', CURRENT_USER_ID, 'Yağmur Pehlivan', 'Hoş geldin Elif! Bu dönem web projelerine başlayacağız 🚀', 170),
+  msg('m-c2-g3', 'c2', 'genel', 'u-can', 'Can D. (demo)', 'Ben de React tarafında katkı vermek isterim.', 120),
+  msg('m-c2-d1', 'c2', 'duyurular', CURRENT_USER_ID, 'Yağmur Pehlivan', 'Cumartesi günü proje toplantımız var.', 300),
+  msg('m-c2-d2', 'c2', 'duyurular', CURRENT_USER_ID, 'Yağmur Pehlivan', 'Toplantı öncesi GitHub hesaplarınızı kanala bırakmayı unutmayın.', 290),
+  msg('m-c2-e1', 'c2', 'etkinlik-organizasyon', 'u-elif', 'Elif K. (demo)', 'Hackathon hazırlıkları için görev dağılımı yapalım.', 90),
+  msg('m-c2-e2', 'c2', 'etkinlik-organizasyon', CURRENT_USER_ID, 'Yağmur Pehlivan', 'Tasarım ve sunum kısmını ben üstlenebilirim.', 80),
+  msg('m-c2-p1', 'c2', 'proje-ve-calismalar', 'u-can', 'Can D. (demo)', 'GitHub projelerinizi burada paylaşabilirsiniz.', 60),
+  msg('m-c2-p2', 'c2', 'proje-ve-calismalar', 'u-elif', 'Elif K. (demo)', 'Ben kampüs uygulaması için bir repo açtım, birazdan link atıyorum.', 45),
+  // A small sample for another club (visible only if member; keeps structure realistic)
+  msg('m-c3-g1', 'c3', 'genel', 'u-demo', 'Kulüp Yöneticisi (demo)', 'Girişimcilik Kulübü sohbet alanına hoş geldiniz!', 240),
+  msg('m-c3-d1', 'c3', 'duyurular', 'u-demo', 'Kulüp Yöneticisi (demo)', 'Bu hafta tanışma toplantımız var. Detaylar yakında paylaşılacak.', 200),
+];
+
 export const initialState = (): AppState => ({
   onboarded: false,
   interests: ['ai', 'software', 'career'],
@@ -132,6 +186,10 @@ export const initialState = (): AppState => ({
   tickets: MY_TICKET_SEED, ticketSeq: 125,
   calendarSync: { google: false, apple: false, obs: true },
   role: 'öğrenci', chat: [], privacy: { showProfile: true, shareAttendance: false },
+  chatChannels: CHAT_CHANNELS,
+  chatMessages: CHAT_MESSAGES,
+  chatRoles: CHAT_ROLES,
+  chatReads: [],
 });
 
 /** OBS demo verisi (gerçek OBS bağlantısı YOKTUR). 0=Pzt */

@@ -19,6 +19,52 @@ export interface Club {
   instagram: string;
   hue: string; // tailwind gradient classes
   verified: boolean;
+  advisorId?: string;
+  advisorName?: string;
+  createdByUserId?: string;
+  approvalStatus?: 'pending_advisor' | 'approved' | 'rejected';
+}
+
+export interface AdvisorOption {
+  id: string;
+  name: string;
+  department: string;
+  title: string;
+  email: string;
+}
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  studentNo?: string;
+  faculty?: string;
+  department?: string;
+  grade?: string;
+  unit?: string;
+  managedClubId?: string;
+}
+
+export interface ClubCreationRequest {
+  id: string;
+  name: string;
+  category: string;
+  interests: InterestId[];
+  description: string;
+  about: string;
+  goals: string[];
+  email: string;
+  instagram: string;
+  requesterUserId: string;
+  requesterName: string;
+  advisorId: string;
+  advisorName: string;
+  advisorNote?: string;
+  status: 'pending_advisor' | 'approved' | 'rejected';
+  createdClubId?: string;
+  createdAt: string;
+  reviewedAt?: string;
 }
 
 export interface CampusEvent {
@@ -62,7 +108,7 @@ export interface Post {
   eventId?: string;
   sponsored?: boolean;
   sponsorName?: string;
-  sponsorStatus?: 'approved' | 'pending';
+  sponsorStatus?: 'approved' | 'pending' | 'rejected';
   date?: string;
   time?: string;
   location?: string;
@@ -147,7 +193,43 @@ export interface NotifPrefs {
   event: boolean; club: boolean; reminder: boolean; points: boolean; solution: boolean; academic: boolean;
 }
 
-export type Role = 'öğrenci' | 'kulüp' | 'üniversite' | 'personel';
+export type Role = 'öğrenci' | 'kulüp' | 'danışman' | 'üniversite' | 'personel';
+
+export interface ClubChannel {
+  id: string;
+  clubId: string;
+  name: string;
+  description: string;
+  type: 'text' | 'announcement';
+  createdAt: string;
+  createdBy: string;
+}
+
+export interface ClubMessage {
+  id: string;
+  clubId: string;
+  channelId: string;
+  senderId: string;
+  senderName: string;
+  senderAvatar?: string;
+  text: string;
+  createdAt: string;
+  updatedAt?: string;
+  deletedAt?: string;
+}
+
+export interface ClubMemberRole {
+  clubId: string;
+  userId: string;
+  role: 'baskan' | 'yonetici' | 'uye';
+}
+
+export interface ChatRead {
+  clubId: string;
+  channelId: string;
+  userId: string;
+  lastReadAt: string;
+}
 
 export interface AppState {
   onboarded: boolean;
@@ -172,4 +254,13 @@ export interface AppState {
   ticketSeq: number;
   chat: { from: 'ben' | 'asistan'; text: string }[];
   privacy: { showProfile: boolean; shareAttendance: boolean };
+  userId?: string;
+  managedClubId?: string;
+  staffUnit?: string;
+  advisors?: AdvisorOption[];
+  clubRequests?: ClubCreationRequest[];
+  chatChannels: ClubChannel[];
+  chatMessages: ClubMessage[];
+  chatRoles: ClubMemberRole[];
+  chatReads: ChatRead[];
 }

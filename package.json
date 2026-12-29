@@ -4,7 +4,10 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host",
+    "dev": "node dev.mjs",
+    "dev:web": "vite --host",
+    "dev:api": "node server/server.mjs",
+    "start": "node server/server.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit"

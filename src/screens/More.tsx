@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Bell, Calendar, Users, Star, MessageSquareHeart, GraduationCap, Send, Sparkles, AlertTriangle, ThumbsUp, Lightbulb, FileText, ListChecks, ChevronRight, Paperclip, LogOut, RotateCcw, ShieldCheck } from 'lucide-react';
+import { Bell, Calendar, Users, Star, MessageSquareHeart, GraduationCap, Send, Sparkles, AlertTriangle, ThumbsUp, Lightbulb, FileText, ListChecks, ChevronRight, Paperclip, LogOut, ShieldCheck } from 'lucide-react';
 import { useStore } from '../store';
 import { INTERESTS, REWARDS, TICKET_CATEGORIES, OBS_EXAMS } from '../data';
-import { Badge, Btn, Card, Chip, DemoTag, Field, Toggle, TopBar, Empty, cx, ClubLogo } from '../ui';
+import { Badge, Btn, Card, Chip, Field, Toggle, TopBar, Empty, cx, ClubLogo } from '../ui';
 import { fmtStamp, relTime, todayISO, addDays, fmtDate, offsetISO } from '../lib/dates';
 import { relevance } from '../store';
 import type { NotifType, TicketStatus, TicketType } from '../types';
@@ -42,12 +42,12 @@ function answer(q: string, st: ReturnType<typeof useStore>['s']): string {
   if (t.includes('hafta')) { const l = evs.filter((e) => e.date <= addDays(today, 6)); return l.length ? `Bu hafta ${l.length} etkinlik var:\n${l.map(line).join('\n')}` : 'Bu hafta etkinlik görünmüyor.'; }
   if (t.includes('uygun') || t.includes('öner') && !t.includes('kulüp')) { const l = evs.filter((e) => relevance(st.interests, e.interests) > 0).slice(0, 5); return `İlgi alanlarına göre öneriler:\n${l.map(line).join('\n')}`; }
   if (t.includes('sertifika') || t.includes('eğitim')) { const l = evs.filter((e) => e.certificate); return `Sertifikalı etkinlikler:\n${l.map(line).join('\n')}`; }
-  if (t.includes('sınav')) return `Yaklaşan sınavların (demo OBS verisi):\n${OBS_EXAMS.map((x) => `• ${x.name} — ${fmtDate(offsetISO(x.off))} ${x.time}`).join('\n')}`;
+  if (t.includes('sınav')) return `Yaklaşan sınavların:\n${OBS_EXAMS.map((x) => `• ${x.name} — ${fmtDate(offsetISO(x.off))} ${x.time}`).join('\n')}`;
   if (t.includes('kulüp')) { const l = st.clubs.filter((c) => !st.memberOf.includes(c.id)).sort((a, b) => relevance(st.interests, b.interests) - relevance(st.interests, a.interests)).slice(0, 3); return `Sana uygun kulüpler:\n${l.map((c) => `• ${c.name} — ${c.description}`).join('\n')}`; }
   if (t.includes('puan') && (t.includes('ödül') || t.includes('hangi'))) { const l = REWARDS.filter((r) => r.cost <= st.points); return l.length ? `${st.points} puanınla alabileceğin ödüller:\n${l.map((r) => `• ${r.title} (${r.cost} puan)`).join('\n')}` : 'Henüz yeterli puanın yok.'; }
   if (t.includes('puan')) return `Şu an ${st.points} puanın var.`;
   if (t.includes('ödül')) return `Ödüller: ${REWARDS.map((r) => `${r.title} (${r.cost})`).join(', ')}.`;
-  return 'Bu demo asistan şu konularda yardımcı olabilir: haftalık etkinlikler, sana uygun etkinlikler, sertifikalı eğitimler, sınavlar, kulüp önerileri, puan ve ödüller.';
+  return 'Kampüs Asistanı şu konularda yardımcı olabilir: haftalık etkinlikler, sana uygun etkinlikler, sertifikalı eğitimler, sınavlar, kulüp önerileri, puan ve ödüller.';
 }
 const QUICK = ['Bu haftaki etkinlikler', 'Bana uygun etkinlikler', 'Sertifikalı eğitimler', 'Yaklaşan sınavlarım', 'Kulüp önerileri', 'Kaç puanım var?'];
 
@@ -60,7 +60,6 @@ export function Assistant() {
   return (
     <div className="flex h-full flex-col">
       <TopBar title="Kampüs Asistanı" />
-      <div className="mx-4 mb-2 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-700"><DemoTag text="Demo" /> Gerçek yapay zekâ bağlantısı yoktur; hazır kurallarla yanıt verir.</div>
       <div className="flex-1 space-y-3 overflow-y-auto px-4 pb-3">
         <div className="flex gap-2"><div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-turq-400 to-navy-500 text-white"><Sparkles size={15} /></div><div className="rounded-2xl rounded-tl-sm bg-white p-3 text-sm shadow-card">Merhaba {s.profile.name.split(' ')[0]}! Kampüs hayatıyla ilgili ne öğrenmek istersin?</div></div>
         {s.chat.map((m, i) => <div key={i} className={cx('flex', m.from === 'ben' && 'justify-end')}><div className={cx('max-w-[82%] whitespace-pre-line rounded-2xl p-3 text-sm', m.from === 'ben' ? 'rounded-tr-sm bg-navy-600 text-white' : 'rounded-tl-sm bg-white shadow-card')}>{m.text}</div></div>)}
@@ -126,7 +125,7 @@ export function TicketForm() {
         <Field label="İlgili kampüs alanı / konum"><input className="field" value={f.loc} onChange={(e) => setF({ ...f, loc: e.target.value })} placeholder="Örn. Merkez Kütüphane, 2. kat" /></Field>
         <Field label="Gizlilik tercihi">
           <div className="space-y-2">{[[false, 'Kimlik bilgilerimle başvur'], [true, 'Gizli başvuru yap']].map(([v, l]) => <button key={String(v)} onClick={() => setF({ ...f, anon: v as boolean })} className={cx('flex w-full items-center gap-3 rounded-xl border p-3 text-left text-sm', f.anon === v ? 'border-turq-400 bg-turq-50' : 'border-navy-100')}><i className={cx('h-4 w-4 rounded-full border-2', f.anon === v ? 'border-turq-500 bg-turq-500' : 'border-navy-200')} />{l as string}</button>)}</div>
-          <p className="mt-2 flex gap-2 rounded-xl bg-amber-50 p-3 text-[11px] text-amber-700"><ShieldCheck size={14} className="shrink-0" />Gizli başvuruda kimliğin yetkililere gösterilmez; ancak gerçek anonimlik ve gizlilik arka uç sistem, yetkilendirme ve üniversite politikalarıyla sağlanır. Bu prototipte tam anonimlik garanti edilmez.</p></Field>
+          <p className="mt-2 flex gap-2 rounded-xl bg-turq-50 p-3 text-[11px] text-navy-600"><ShieldCheck size={14} className="shrink-0 text-turq-600" />Gizli başvuruda öğrenci kimliğin yönetim panelinde "Anonim" olarak gösterilir; ancak sistem takibi hesabınla ilişkilendirilmeye devam eder.</p></Field>
         <Btn full onClick={submit}>Başvuruyu Gönder</Btn>
       </div></div>
   );
@@ -165,7 +164,7 @@ export function TicketDetail() {
 
 /* ---------- Profil ---------- */
 export function Profile() {
-  const { s, setInterests, setPref, updateProfile, setPrivacy, reset, setRole, say } = useStore();
+  const { s, user, setInterests, setPref, updateProfile, setPrivacy, logout, say } = useStore();
   const nav = useNavigate();
   const [edit, setEdit] = useState(false);
   const [p, setP] = useState(s.profile);
@@ -176,7 +175,7 @@ export function Profile() {
       <div className="rounded-b-3xl bg-gradient-to-br from-navy-700 to-navy-500 px-4 pb-6 pt-8 text-center text-white">
         <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-gradient-to-br from-turq-300 to-turq-600 text-3xl font-extrabold ring-4 ring-white/20">{s.profile.name[0]}</div>
         <h1 className="mt-3 text-xl font-extrabold">{s.profile.name}</h1><p className="text-xs text-white/70">Bilecik Şeyh Edebali Üniversitesi</p><p className="text-xs text-white/70">{s.profile.faculty} · {s.profile.department} · {s.profile.grade}</p>
-        <div className="mt-1"><DemoTag text={`Öğrenci no: ${s.profile.studentNo}`} /></div>
+        {s.profile.studentNo && <div className="mt-1 inline-block rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-semibold">Öğrenci no: {s.profile.studentNo}</div>}
         <div className="mt-4 grid grid-cols-3 gap-2">{[['Puan', s.points], ['Etkinlik', s.attended.length], ['Kulüp', myClubs.length]].map(([a, b]) => <div key={a as string} className="rounded-xl bg-white/10 py-2"><div className="text-lg font-extrabold">{b}</div><div className="text-[10px] text-white/70">{a}</div></div>)}</div>
       </div>
       <div className="space-y-3 px-4 pt-4">
@@ -185,13 +184,13 @@ export function Profile() {
         <Card><h3 className="text-sm font-extrabold">Kulüp başvurularım</h3><div className="mt-2 space-y-1.5">{apps.map((m) => <div key={m.id} className="flex items-center justify-between text-sm"><span>{s.clubs.find((c) => c.id === m.clubId)?.name}</span><Badge tone={m.status === 'Onaylandı' ? 'green' : m.status === 'Beklemede' ? 'amber' : 'red'}>{m.status}</Badge></div>)}{!apps.length && <div className="text-xs text-navy-300">Başvuru yok.</div>}</div></Card>
         <Card><h3 className="text-sm font-extrabold">Katıldığım etkinlikler</h3><div className="mt-2 space-y-1.5">{s.events.filter((e) => s.attended.includes(e.id)).map((e) => <div key={e.id} className="flex justify-between text-sm"><span>{e.title}</span><b className="text-emerald-600">+{e.points}</b></div>)}{!s.attended.length && <div className="text-xs text-navy-300">Henüz doğrulanmış katılımın yok.</div>}</div></Card>
         <Card><h3 className="text-sm font-extrabold">Bildirim ayarları</h3><div className="mt-3 space-y-3">{(['event', 'club', 'reminder', 'points', 'solution', 'academic'] as NotifType[]).map((k) => <div key={k} className="flex items-center justify-between gap-3 text-sm"><span>{NL[k]}</span><Toggle on={s.notifPrefs[k]} onChange={(v) => setPref(k, v)} label={NL[k]} /></div>)}</div></Card>
-        <Card><h3 className="text-sm font-extrabold">Takvim ayarları</h3><p className="mt-1 text-xs text-navy-400">Google/Apple Calendar ve OBS senkronizasyonu Ajandam &gt; OBS & Takvimler bölümünden yönetilir (demo).</p><Btn v="soft" className="mt-2" onClick={() => nav('/ajandam')}>Ajandam'a git</Btn></Card>
+        <Card><h3 className="text-sm font-extrabold">Takvim ayarları</h3><p className="mt-1 text-xs text-navy-400">Google/Apple Calendar ve OBS senkronizasyonu Ajandam &gt; OBS & Takvimler bölümünden yönetilir.</p><Btn v="soft" className="mt-2" onClick={() => nav('/ajandam')}>Ajandam'a git</Btn></Card>
         <Card><h3 className="text-sm font-extrabold">Gizlilik ayarları</h3><div className="mt-3 space-y-3 text-sm">{([['showProfile', 'Profilim kulüp yöneticilerine görünsün'], ['shareAttendance', 'Katılım geçmişim paylaşılsın']] as const).map(([k, l]) => <div key={k} className="flex items-center justify-between gap-3"><span>{l}</span><Toggle on={s.privacy[k]} onChange={(v) => setPrivacy({ [k]: v })} label={l} /></div>)}</div></Card>
         <Card><h3 className="text-sm font-extrabold">Hesap ayarları</h3>
           {edit ? <div className="mt-3"><Field label="Ad soyad"><input className="field" value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} /></Field><Field label="E-posta"><input className="field" value={p.email} onChange={(e) => setP({ ...p, email: e.target.value })} /></Field><Btn full onClick={() => { updateProfile(p); setEdit(false); say('Profil güncellendi'); }}>Kaydet</Btn></div>
             : <div className="mt-2 text-sm text-navy-500"><div>{s.profile.email}</div><Btn v="outline" className="mt-2" onClick={() => { setP(s.profile); setEdit(true); }}>Profil bilgilerini düzenle</Btn></div>}</Card>
-        <Card><h3 className="text-sm font-extrabold">Yönetim paneli (demo rol seçimi)</h3><p className="mt-1 text-xs text-navy-400">Öğrenci uygulamasından ayrı yönetim arayüzünü rol seçerek aç.</p><Btn v="soft" className="mt-2" onClick={() => { setRole('kulüp'); nav('/yonetim'); }}>Yönetim paneline geç</Btn></Card>
-        <div className="flex gap-2"><Btn full v="outline" onClick={() => { reset(); nav('/'); }}><RotateCcw size={15} />Demoyu sıfırla</Btn><Btn full v="danger" onClick={() => say('Demo: çıkış yapıldı sayılır (oturum sistemi yok)')}><LogOut size={15} />Çıkış yap</Btn></div>
+        {user?.role === 'kulüp' && <Card><h3 className="text-sm font-extrabold">Kulüp Yönetimi</h3><p className="mt-1 text-xs text-navy-400">Kulüp başvurularını yönetmek veya danışman hoca onayıyla yeni kulüp açmak için yönetim paneline geçin.</p><Btn v="soft" className="mt-2" onClick={() => nav('/yonetim')}>Yönetim paneline geç</Btn></Card>}
+        <Btn full v="danger" onClick={async () => { await logout(); nav('/'); }}><LogOut size={15} />Çıkış yap</Btn>
       </div>
     </div>
   );

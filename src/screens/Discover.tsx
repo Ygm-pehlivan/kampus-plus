@@ -46,7 +46,7 @@ function PostCard({ p }: { p: Post }) {
             {!ev && club && (p.kind === 'Üyelik çağrısı' || p.kind === 'Kulüp duyurusu') && <>
               <Btn v="soft" className="!px-3 !py-1.5 !text-xs" onClick={() => nav(`/kulup/${club.id}`)}>Kulübü incele</Btn>
               <Btn className="!px-3 !py-1.5 !text-xs" onClick={() => nav(`/kulup/${club.id}?basvur=1`)}>Üyelik başvurusu</Btn></>}
-            {p.sponsored && p.link === undefined && <Btn v="outline" className="!px-3 !py-1.5 !text-xs" onClick={() => say('Demo: harici bağlantı prototipte kapalı')}>Detaylar</Btn>}
+            {p.sponsored && p.link === undefined && <Btn v="outline" className="!px-3 !py-1.5 !text-xs" onClick={() => say(`${p.sponsorName ?? 'Sponsor'} tanıtım detayları yakında eklenecek`)}>Detaylar</Btn>}
           </div>)}
       </div>
       {p.status === 'approved' && (
